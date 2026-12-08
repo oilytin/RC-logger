@@ -4,6 +4,15 @@ A self-hosted Progressive Web App (PWA) for logging radio-controlled model fligh
 
 Built with **FastAPI**, **SQLite (WAL mode)**, and **Alpine.js** inside a single lightweight Docker container.
 
+## Screenshots
+
+| Scan & Log Workbench | Landing Telemetry & OCV |
+| :---: | :---: |
+| ![Scan & Log Workbench](docs/screenshots/scan-log.png) | ![Landing Telemetry & OCV](docs/screenshots/telemetry-ocv.png) |
+
+| Fleet & Maintenance | Bench Insights & Logs |
+| :---: | :---: |
+| ![Fleet & Maintenance](docs/screenshots/fleet-status.png) | ![Bench Insights & Logs](docs/screenshots/bench-insights.png) |
 ## Key Features
 
 - **Pits-First Scan & Log Workbench:** Scan any QR sticker (`B01` battery, `M01` model, `T01` transmitter) with your phone's lock-screen camera or the in-app viewfinder, or pick assets manually. Multiple scans combine in a live tray for paired flight logging or multi-pack batch charging.
