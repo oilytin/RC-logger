@@ -1,0 +1,34 @@
+# Persistent runtime database, backups, and uploaded photos (NEVER commit or wipe)
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+
+# Environment & secrets
+.env
+*.pem
+*.key
+
+# Python & editor artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.vscode/
+.idea/
+*.bak
+*.tmp
+
+# Runtime data & secrets
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+data/
+photos/
+__pycache__/
+*.pyc
+.DS_Store

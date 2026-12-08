@@ -1,0 +1,130 @@
+<article>
+  <strong>Club Admin: Member Invites</strong>
+  <div class="flex-row" style="margin-top:.5rem">
+    <input x-model="inviteLabel" placeholder="Member note (optional)" style="margin:0" />
+    <select x-model="inviteRole" style="width:auto;margin:0">
+      <option value="member">Member</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button style="width:auto;margin:0" @click="generateInvite()">Create Invite</button>
+  </div>
+  <div x-show="generatedInvite" class="flex-between" style="gap:.5rem;margin-top:.5rem;align-items:center">
+    <code x-text="generatedInvite" style="word-break:break-all;flex:1"></code>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem;white-space:nowrap" @click="copyText(generatedInvite, 'Invite link copied')">Copy Link</button>
+  </div>
+
+  <div x-show="pendingInvites.length > 0" style="margin-top:.85rem">
+    <small style="color:var(--pico-muted-color)"><strong>Pending Invites (<span x-text="pendingInvites.length"></span>)</strong></small>
+    <template x-for="inv in pendingInvites" :key="inv.token_hash">
+      <div class="flex-between" style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color);gap:.5rem">
+        <div>
+          <strong x-text="inv.label || 'Unlabeled'"></strong>
+          <span class="pill" style="font-size:.7rem" x-text="(inv.role || 'member').toUpperCase()"></span>
+          <small x-text="formatAge(inv.created_at)"></small>
+        </div>
+        <div class="flex-row" style="gap:.35rem">
+          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap" @click="reissueInvite(inv)">Resend / New Link</button>
+          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap;border-color:#dc2626;color:#dc2626" @click="cancelInvite(inv)">Cancel</button>
+        </div>
+      </div>
+    </template>
+  </div>
+</article>
+
+<article>
+  <div class="flex-between">
+    <strong>Club Members (<span x-text="adminUsers.length"></span>)</strong>
+    <button class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="loadAdminUsers()">Refresh</button>
+  </div>
+  <p style="margin-top:.35rem"><small>Manage member roles, revoke lost-device sessions, restore a returning member's JSON backup, or remove inactive accounts (UK GDPR 24-month retention).</small></p>
+
+  <div x-show="reissuedUserLink" x-cloak style="margin:.6rem 0;padding:.6rem;border:1px solid #0284c7;border-radius:8px">
+    <small><strong x-text="'Login Link for ' + reissuedUserName"></strong></small>
+    <div class="flex-row" style="margin-top:.35rem;gap:.4rem">
+      <input type="text" readonly :value="reissuedUserLink" style="margin:0;font-size:.8rem;padding:.3rem .5rem" @click="$event.target.select()" />
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap" @click="copyText(reissuedUserLink, 'Login link copied')">Copy</button>
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap" x-show="Boolean(navigator.share)" @click="shareLink(reissuedUserLink, 'RC Logger Login Link')">Share</button>
+    </div>
+  </div>
+
+  <template x-for="u in adminUsers" :key="u.id">
+    <div style="padding:.65rem 0;border-top:1px solid var(--pico-muted-border-color)">
+      <div class="flex-between">
+        <div>
+          <strong x-text="u.display_name"></strong>
+          <span class="pill" style="font-size:.7rem" :style="u.role === 'admin' ? 'background:#0284c7' : ''" x-text="(u.role || 'member').toUpperCase()"></span>
+          <span class="pill" style="font-size:.7rem;background:#78350f;color:#fcd34d" x-show="u.inactive_days >= 730">24m+ Inactive</span><br>
+          <small x-text="`${u.model_count} models · ${u.battery_count} packs · ${u.log_count} logs · ${u.session_count} devices · Active ${u.inactive_days === 0 ? 'today' : u.inactive_days + 'd ago'}`"></small>
+        </div>
+      </div>
+
+      <div class="flex-row" style="flex-wrap:wrap;margin-top:.45rem">
+        <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" @click="reissueUserLink(u)">Send Link</button>
+        <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" @click="toggleUserRole(u)" x-text="u.role === 'admin' ? 'Demote to Member' : 'Make Admin'"></button>
+        <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" x-show="u.session_count > 0" @click="revokeUserSessions(u)">Sign Out Devices</button>
+        <label class="outline" role="button" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem;cursor:pointer">
+          Restore JSON
+          <input type="file" accept=".json,application/json" style="display:none" @change="adminImportForUser($event, u)" />
+        </label>
+        <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem;border-color:#dc2626;color:#dc2626" x-show="!u.is_self" @click="adminDeleteUser(u)">Remove</button>
+      </div>
+    </div>
+  </template>
+</article>
+
+<article>
+  <div class="flex-between">
+    <strong>Support &amp; Privacy Requests (<span x-text="supportRequests.length"></span>)</strong>
+    <button class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="loadAdminSupport()">Refresh</button>
+  </div>
+  <p x-show="supportRequests.length === 0" style="margin-top:.4rem"><small>No member requests submitted yet.</small></p>
+  <template x-for="req in supportRequests" :key="req.id">
+    <div style="padding:.6rem 0;border-top:1px solid var(--pico-muted-border-color)">
+      <div class="flex-between">
+        <div>
+          <strong x-text="req.user_name || 'Member'"></strong>
+          <span class="pill" style="font-size:.7rem" x-text="req.category"></span>
+          <span class="badge" :class="req.status === 'resolved' ? 'READY' : 'DISCHARGED'" x-text="(req.status || 'open').toUpperCase()"></span>
+          <small x-text="formatAge(req.created_at)"></small>
+        </div>
+        <button type="button" class="outline" style="width:auto;margin:0;padding:.2rem .55rem;font-size:.78rem" x-show="req.status !== 'resolved'" @click="resolveSupport(req)">Mark Resolved</button>
+      </div>
+      <div style="margin-top:.3rem"><small x-text="req.message"></small></div>
+    </div>
+  </template>
+</article>
+
+<article x-show="analytics && analytics.club_insights" x-cloak>
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong>Anonymised Club &amp; Safety Officer Insights</strong>
+    <button class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="loadAnalytics()">Refresh</button>
+  </div>
+
+  <div style="padding:.5rem .65rem;border:1px solid var(--pico-muted-border-color);border-radius:8px;margin-bottom:.65rem">
+    <small style="color:var(--pico-muted-color)"><strong>Club Trainer Fleet</strong></small><br>
+    <small x-text="`${analytics?.club_insights?.trainer_summary?.model_count || 0} trainers · ${analytics?.club_insights?.trainer_summary?.total_flights || 0} flights · ${analytics?.club_insights?.trainer_summary?.total_hours || 0} hrs · ${analytics?.club_insights?.trainer_summary?.active_fault_count || 0} active faults`"></small>
+  </div>
+
+  <div style="margin-bottom:.65rem">
+    <small style="color:var(--pico-muted-color)"><strong>Flying Site Utilisation</strong></small>
+    <p x-show="!(analytics?.club_insights?.site_utilisation?.length)" style="margin:.25rem 0"><small>No flights logged yet.</small></p>
+    <template x-for="s in (analytics?.club_insights?.site_utilisation || [])" :key="s.site_name">
+      <div class="flex-between" style="padding:.3rem 0;border-top:1px solid var(--pico-muted-border-color)">
+        <small x-text="s.site_name"></small>
+        <small x-text="`${s.flights} flights (${s.hours} hrs)`"></small>
+      </div>
+    </template>
+  </div>
+
+  <div>
+    <small style="color:var(--pico-muted-color)"><strong>Fault Trends</strong></small>
+    <small style="display:block;margin-bottom:.25rem" x-text="`Active faults: ${analytics?.club_insights?.active_fault_counts?.models || 0} models · ${analytics?.club_insights?.active_fault_counts?.batteries || 0} packs · ${analytics?.club_insights?.active_fault_counts?.transmitters || 0} transmitters`"></small>
+    <p x-show="!(analytics?.club_insights?.fault_trends?.length)" style="margin:.25rem 0"><small>No logged fault history yet.</small></p>
+    <template x-for="(ft, fIdx) in (analytics?.club_insights?.fault_trends || [])" :key="'ft_' + fIdx">
+      <div class="flex-between" style="padding:.3rem 0;border-top:1px solid var(--pico-muted-border-color)">
+        <small x-text="`[${ft.asset_type}] ${ft.summary}`"></small>
+        <span class="pill" style="font-size:.72rem" x-text="ft.count"></span>
+      </div>
+    </template>
+  </div>
+</article>

@@ -1,0 +1,320 @@
+<article style="padding:.85rem">
+  <div class="flex-between">
+    <strong>Scan &amp; Log Workbench</strong>
+    <div class="flex-row">
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" x-show="tray.length > 0" x-cloak @click="clearTray()">Clear</button>
+    </div>
+  </div>
+
+  <div x-show="scannerOpen" x-cloak style="margin-top:.65rem">
+    <video id="qrVideo" autoplay playsinline muted style="width:100%;border-radius:8px;max-height:230px;background:#000"></video>
+    <small x-text="scannerStatus"></small>
+  </div>
+
+  <!-- Scanned Tray Chips -->
+  <div style="margin-top:.55rem" x-show="tray.length > 0" x-cloak>
+    <template x-for="(item, idx) in tray" :key="item.type + '_' + item.id">
+      <span class="pill" style="cursor:pointer" @click="removeFromTray(idx)">
+        <span x-text="trayChipLabel(item)"></span> &times;
+      </span>
+    </template>
+  </div>
+
+  <!-- Explicit 4-pill Intent Bar -->
+  <div class="intent-pill-bar" x-show="tray.length > 0" x-cloak>
+    <button type="button" :class="{ active: scanIntent === 'flight' }" @click="setScanIntent('flight')">Flight</button>
+    <button type="button" :class="{ active: scanIntent === 'battery' }" @click="setScanIntent('battery')">Battery</button>
+    <button type="button" :class="{ active: scanIntent === 'maintenance' }" @click="setScanIntent('maintenance')">Service</button>
+    <button type="button" :class="{ active: scanIntent === 'fault' }" @click="setScanIntent('fault')">Fault</button>
+  </div>
+
+  <!-- Empty Tray Quick Selectors -->
+  <div x-show="tray.length === 0" style="margin-top:.65rem">
+    <p style="margin-bottom:.6rem"><small>Scan a model sticker to log a flight, or scan battery stickers to update battery status:</small></p>
+    <div class="grid">
+      <select x-model="quickModelId" @change="if(quickModelId){ addToTray('model', quickModelId); quickModelId=''; }" style="margin:0">
+        <option value="">+ Select Model...</option>
+        <template x-for="m in state.models" :key="m.id">
+          <option :value="m.id" x-text="`${m.short_code} — ${m.name} (${m.power_source})`"></option>
+        </template>
+      </select>
+      <select x-model="quickBatId" @change="if(quickBatId){ addToTray('battery', quickBatId); quickBatId=''; }" style="margin:0">
+        <option value="">+ Select Battery...</option>
+        <template x-for="b in sortedBatteries()" :key="b.id">
+          <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.status})`"></option>
+        </template>
+      </select>
+    </div>
+    <div x-show="lastFlightConfig" style="margin-top:.55rem">
+      <button type="button" class="outline" style="margin:0;padding:.45rem .75rem;font-size:.85rem" @click="repeatLastFlight()" x-text="repeatLastFlightLabel()"></button>
+    </div>
+  </div>
+
+  <!-- Auto-scan toggle -->
+  <label style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem;font-size:.82rem;cursor:pointer">
+    <input type="checkbox" role="switch" :checked="autoScan" @change="toggleAutoScan()" style="margin:0" />
+    Auto-open camera after QR scan
+  </label>
+
+  <!-- Thumb-friendly Scan QR hero button -->
+  <button type="button" class="scan-qr-btn" x-show="!scannerOpen" @click="toggleScanner()">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    Scan QR Code
+  </button>
+
+  <!-- Prominent Stop Camera button -->
+  <button type="button" class="scan-stop-btn" x-show="scannerOpen" x-cloak @click="toggleScanner()">
+    &#x2715;&nbsp; Stop / Close Camera
+  </button>
+</article>
+
+<!-- Active Fault Alerts for Selected / Scanned Assets -->
+<template x-for="f in selectedFaultyAssets()" :key="'fault_' + f.type + '_' + f.id">
+  <div class="alert-danger flex-between" style="margin-bottom:.75rem;gap:.5rem;align-items:center">
+    <div>
+      <strong x-text="'FAULT — ' + f.label"></strong><br>
+      <small x-text="f.fault"></small>
+    </div>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.3rem .65rem;font-size:.8rem;border-color:#fca5a5;color:#fee2e2;white-space:nowrap" @click="clearAssetFault(f.type, f.id)">Mark Repaired</button>
+  </div>
+</template>
+
+<!-- 1. LOG FLIGHT CARD (All relevant fields top-to-bottom, LOG FLIGHT at the end) -->
+<article x-show="isFlightMode()" x-cloak>
+  <div class="flex-between" style="margin-bottom:.75rem">
+    <div class="flex-row">
+      <img class="thumb" :src="primaryPhoto()" x-show="primaryPhoto()" />
+      <div>
+        <strong style="font-size:1.2rem" x-text="workbenchTitle()"></strong>
+        <span class="badge" :class="primaryBattery()?.status" x-show="primaryBattery()" x-text="primaryBattery()?.status"></span>
+        <span class="badge READY" x-show="airworthinessStatus().level === 'ok'" style="margin-left:.25rem">Airworthy</span>
+        <div><small x-text="workbenchSubtitle()"></small></div>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="compatibleModelsForPrimaryBat().length > 1" style="margin-bottom:.65rem">
+    <small>Quick-switch model:</small><br>
+    <template x-for="cm in compatibleModelsForPrimaryBat()" :key="cm.id">
+      <span class="pill" :style="{ cursor: 'pointer', background: selectedModelId === cm.id ? '#0284c7' : '' }" @click="selectedModelId = cm.id; onModelChange()" x-text="`${cm.short_code} · ${cm.name}`"></span>
+    </template>
+  </div>
+
+  <label>Model
+    <select x-model="selectedModelId" @change="onModelChange()">
+      <option value="">-- Select Model --</option>
+      <template x-for="m in state.models" :key="m.id">
+        <option :value="m.id" x-text="`${m.short_code} — ${m.name} (${m.power_source})`"></option>
+      </template>
+    </select>
+  </label>
+
+  <label x-show="needsFlightBattery()">Battery
+    <select x-model="selectedBat1Id">
+      <option value="">-- None / Unlisted --</option>
+      <template x-for="b in sortedBatteries('flight')" :key="b.id">
+        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.capacity_mah}mAh · ${b.status})`"></option>
+      </template>
+    </select>
+  </label>
+
+  <label x-show="needsSecondBattery()">Battery 2
+    <select x-model="selectedBat2Id">
+      <option value="">-- None --</option>
+      <template x-for="b in sortedBatteries('flight')" :key="b.id">
+        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.status})`"></option>
+      </template>
+    </select>
+  </label>
+
+  <label x-show="needsRxBattery()">Rx / Ignition Battery
+    <select x-model="selectedRxBatId">
+      <option value="">-- None --</option>
+      <template x-for="b in sortedBatteries('rx')" :key="b.id">
+        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.flights_since_charge || 0}/${b.max_flights_per_charge || 4} flights)`"></option>
+      </template>
+    </select>
+  </label>
+
+  <label>Transmitter
+    <select x-model="selectedTxId">
+      <option value="">-- None --</option>
+      <template x-for="t in state.transmitters" :key="t.id">
+        <option :value="t.id" x-text="`${t.short_code} — ${t.name}`"></option>
+      </template>
+    </select>
+  </label>
+
+  <div class="flex-between" style="margin:.75rem 0;align-items:flex-end">
+    <div>
+      <small style="display:block;color:var(--pico-muted-color);margin-bottom:.25rem">Flight Duration</small>
+      <div class="stepper">
+        <button type="button" @click="flightMins = Math.max(1, flightMins - 1)">−</button>
+        <span x-text="flightMins + ' min'"></span>
+        <button type="button" @click="flightMins++">+</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end">
+      <span class="pill" x-text="'Site: ' + (detectedLocation || 'Unlisted')"></span>
+      <span class="pill" style="background:#0369a1" x-show="weatherPreview" x-text="weatherPreview"></span>
+    </div>
+  </div>
+
+  <!-- Pre-Flight Airworthiness Banner -->
+  <template x-if="airworthinessStatus().level !== 'ok'">
+    <div :class="airworthinessStatus().level === 'danger' ? 'alert-danger' : 'alert-due'" style="margin-bottom:.75rem">
+      <strong x-text="airworthinessStatus().level === 'danger' ? '🛑 Pre-Flight Grounded (Active Fault)' : '⚠️ Pre-Flight Airworthiness Warning'"></strong>
+      <ul style="margin:.35rem 0 0 1.1rem;padding:0;font-size:.82rem">
+        <template x-for="(reason, rIdx) in airworthinessStatus().reasons" :key="'aw_' + rIdx">
+          <li x-text="reason"></li>
+        </template>
+      </ul>
+    </div>
+  </template>
+
+  <!-- Tier 1: State-Sequence Conflicts (Dismissible via Silent Default Log) -->
+  <template x-for="(w, wIdx) in flightStateWarnings()" :key="'fs_' + wIdx">
+    <div class="alert-due" style="margin-bottom:.75rem">
+      <div style="margin-bottom:.45rem"><strong x-text="'⚠️ ' + w.title"></strong><br><small x-text="w.detail"></small></div>
+      <div class="flex-row" style="flex-wrap:wrap">
+        <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" x-show="w.dismissLabel" @click="silentLogMissedCharge(w.batId)" x-text="w.dismissLabel"></button>
+        <button type="button" class="outline" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" x-show="w.rxChargeNow" @click="logRxChargeNow(w.rxId)">Log Rx Charge Now</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Tier 2: Model-Battery Mismatch (Dismissible + Save to Model) -->
+  <template x-for="(w, mIdx) in modelMismatchWarnings()" :key="'mm_' + mIdx">
+    <div class="alert-due" style="margin-bottom:.75rem">
+      <div style="margin-bottom:.45rem"><strong x-text="'⚠️ ' + w.title"></strong><br><small x-text="w.detail"></small></div>
+      <div class="flex-row" style="flex-wrap:wrap">
+        <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" @click="addPreferredAndDismiss(w.modelId, w.batId)">Add to Model Preferred &amp; Dismiss</button>
+        <button type="button" class="outline" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" @click="dismissModelMismatch(w.modelId, w.batId)">Dismiss for This Flight</button>
+      </div>
+    </div>
+  </template>
+
+  <label style="margin-bottom:.6rem">Flight Notes <small>(Optional)</small>
+    <input type="text" x-model="flightNotes" placeholder="e.g. Maiden flight, breezy, trim adjusted" style="margin-bottom:0" />
+  </label>
+
+  <div style="margin:.75rem 0;padding:.65rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+    <small style="color:var(--pico-muted-color);display:block;margin-bottom:.45rem"><strong>Landing &amp; Battery Readings (Optional)</strong></small>
+    <div class="grid">
+      <label>Final Pack Voltage (V)
+        <input type="number" step="0.01" x-model.number="telemetryVoltage" placeholder="e.g. 15.10" style="margin-bottom:.2rem" />
+        <small x-show="flightVoltageText()" x-text="flightVoltageText()"></small>
+      </label>
+      <label>mAh Used
+        <input type="number" x-model.number="telemetryMahUsed" placeholder="e.g. 1650" style="margin-bottom:.2rem" />
+        <small x-show="flightMahText()" x-text="flightMahText()"></small>
+        <small x-show="!telemetryMahUsed && estimatedMahText()" style="color:#7dd3fc" x-text="estimatedMahText()"></small>
+      </label>
+      <label>Lowest/Avg Cell IR (mΩ)
+        <input type="number" step="0.1" x-model="flightCellIr" placeholder="e.g. 4.2" style="margin-bottom:0" />
+      </label>
+    </div>
+  </div>
+
+  <button type="button" class="hero-btn btn-green" style="margin-top:.25rem" @click="executeFlight(null, '')">
+    LOG FLIGHT<br><small style="color:#fff" x-text="flightButtonSubtitle()"></small>
+  </button>
+</article>
+
+<!-- 2. BATTERY STATUS CARD -->
+<article x-show="isBatteryMode()" x-cloak>
+  <div class="flex-between" style="margin-bottom:.6rem" x-show="trayBatteries().length === 1">
+    <div class="flex-row">
+      <img class="thumb" :src="primaryBattery()?.photo_path" x-show="primaryBattery()?.photo_path" />
+      <div>
+        <strong style="font-size:1.2rem" x-text="workbenchTitle()"></strong>
+        <span class="badge" :class="primaryBattery()?.status" x-show="primaryBattery()" x-text="primaryBattery()?.status"></span>
+        <span class="badge READY" x-show="airworthinessStatus().level === 'ok'" style="margin-left:.25rem">Airworthy</span>
+        <div><small x-text="workbenchSubtitle()"></small></div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-bottom:.6rem" x-show="trayBatteries().length >= 2">
+    <strong style="font-size:1.15rem" x-text="`Parallel / Batch Battery Status (${trayBatteries().length} Packs)`"></strong>
+  </div>
+
+  <!-- STRICT Non-Dismissible Parallel / Batch Mismatch Safety Block -->
+  <div class="alert-danger" style="margin-bottom:.75rem" x-show="batchMismatchError()">
+    <strong>&#x1F6D1; Battery Mismatch Blocked</strong><br>
+    <small x-text="batchMismatchError()"></small>
+  </div>
+
+  <!-- State-Sequence Conflicts (Dismissible via Silent Prior Discharge) -->
+  <template x-for="(w, wIdx) in batteryStateWarnings()" :key="'bs_' + wIdx">
+    <div class="alert-due" style="margin-bottom:.75rem">
+      <div style="margin-bottom:.45rem"><strong x-text="'⚠️ ' + w.title"></strong><br><small x-text="w.detail"></small></div>
+      <div class="flex-row" style="flex-wrap:wrap">
+        <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" @click="silentLogPriorDischarge(w.batId)" x-text="w.dismissLabel"></button>
+      </div>
+    </div>
+  </template>
+
+  <small style="color:var(--pico-muted-color)"><strong>Charger / Storage Log</strong></small>
+  <div class="grid" style="margin-top:.4rem">
+    <label>mAh Replaced
+      <input type="number" x-model.number="chargeMahReplaced" placeholder="Optional" />
+      <small x-show="replacedPctText()" x-text="replacedPctText()"></small>
+    </label>
+    <label>Cell IR (mΩ)
+      <input type="text" x-model="cellIrInput" placeholder="e.g. 4.1, 4.3" />
+    </label>
+  </div>
+
+  <button type="button" class="hero-btn btn-amber" x-show="!allSelectedStatus('READY')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('CHARGE')" x-text="batteryChargeLabel()"></button>
+  <button type="button" class="hero-btn" style="margin-top:.35rem" x-show="!anySelectedNoStorage() && !allSelectedStatus('STORAGE')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('STORAGE')" x-text="batteryStorageLabel()"></button>
+  <button type="button" class="secondary" style="width:100%;margin-top:.35rem" x-show="!allSelectedStatus('DISCHARGED')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('DISCHARGE')" x-text="trayBatteries().length > 1 ? `LOG DISCHARGE (${trayBatteries().length})` : 'LOG DISCHARGE'"></button>
+
+  <div class="flex-row" style="margin-top:.75rem">
+    <select x-model="manualBatchId" style="margin:0">
+      <option value="">+ Add another pack for parallel charge...</option>
+      <template x-for="b in state.batteries" :key="b.id">
+        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.chemistry || 'LiPo'} · ${b.status})`"></option>
+      </template>
+    </select>
+    <button type="button" class="secondary" style="width:auto;margin:0" @click="if(manualBatchId){ addToTray('battery', manualBatchId); manualBatchId=''; }">Add</button>
+  </div>
+</article>
+
+<!-- 3. MAINTENANCE CARD -->
+<article x-show="isMaintenanceMode()" x-cloak>
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong>Log Maintenance</strong>
+    <span class="pill" x-text="quickTargetAsset()?.label || ''"></span>
+  </div>
+  <label>Category
+    <select x-model="quickMaint.category">
+      <option>Airframe</option>
+      <option>Prop / Motor</option>
+      <option>Servos / Linkages</option>
+      <option>Radio / RX</option>
+      <option>Undercarriage</option>
+      <option>Battery / Pack</option>
+      <option>Transmitter</option>
+      <option>General</option>
+    </select>
+  </label>
+  <label>Summary
+    <input type="text" x-model="quickMaint.summary" placeholder="e.g. Checked clevises, balanced prop, IR check" />
+  </label>
+  <button type="button" class="btn-green" @click="submitQuickMaintenance()">Save Maintenance Entry</button>
+</article>
+
+<!-- 4. FAULT CARD -->
+<article x-show="isFaultMode()" x-cloak>
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong>Report Fault</strong>
+    <span class="pill" x-text="quickTargetAsset()?.label || ''"></span>
+  </div>
+  <label>Fault Description
+    <input type="text" x-model="quickFault.summary" placeholder="e.g. Loose servo horn, puffed cell #2, intermittent link" />
+  </label>
+  <button type="button" class="btn-amber" @click="submitQuickFault()">Log Fault</button>
+</article>

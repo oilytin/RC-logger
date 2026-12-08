@@ -1,0 +1,281 @@
+<div class="flex-between" style="margin-bottom:.5rem">
+  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.batteries = !fleetSections.batteries">
+    <strong x-text="(fleetSections.batteries ? '▾ ' : '▸ ') + 'Batteries (' + state.batteries.length + ')'"></strong>
+    <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('batteries') > 0" x-text="fleetFaultCount('batteries') + ' Fault'"></span>
+    <span class="badge DISCHARGED" x-show="fleetDischargedCount() > 0" x-text="fleetDischargedCount() + ' Discharged'"></span>
+  </div>
+  <button class="outline" style="width:auto;margin:0" @click="resetBatForm(); showAddBattery = !showAddBattery; fleetSections.batteries = true" x-text="showAddBattery ? 'Cancel' : '+ Battery'"></button>
+</div>
+<div x-show="fleetSections.batteries">
+<article x-show="showAddBattery">
+  <strong x-text="newBat.id ? 'Edit Battery ' + newBat.short_code : 'Add New Battery'"></strong>
+  <div class="grid" style="margin-top:.5rem">
+    <label>QR Code <input x-model="newBat.short_code" placeholder="B01" /></label>
+    <label>Pack Role
+      <select x-model="newBat.pack_role">
+        <option value="flight">Flight Propulsion Pack</option>
+        <option value="rx">Receiver (Rx) / Ignition Pack</option>
+        <option value="tx">Transmitter (Tx) Pack</option>
+      </select>
+    </label>
+  </div>
+  <label>Battery Name / Label <input x-model="newBat.label" placeholder="4S 2200mAh 45C #1" /></label>
+  <div class="grid">
+    <label>Chemistry
+      <select x-model="newBat.chemistry">
+        <option>LiPo</option><option>LiHV</option><option>LiFe</option><option>NiMH</option><option>Li-Ion</option>
+      </select>
+    </label>
+    <label>Capacity (mAh) <input type="number" x-model.number="newBat.capacity_mah" /></label>
+  </div>
+  <div class="grid">
+    <label>Cells (S) <input type="number" x-model.number="newBat.cell_count" /></label>
+    <label>Parallel (P) <input type="number" x-model.number="newBat.parallel_count" /></label>
+  </div>
+  <div class="grid">
+    <label>Charge C <input type="number" step="0.5" x-model.number="newBat.charge_c" placeholder="1" /></label>
+    <label>Discharge C <input type="number" x-model.number="newBat.discharge_c" placeholder="45" /></label>
+    <label>Weight (g) <input type="number" x-model.number="newBat.weight_g" placeholder="245" /></label>
+  </div>
+  <div class="grid">
+    <label>Current Status
+      <select x-model="newBat.status">
+        <option value="READY">READY</option><option value="DISCHARGED">DISCHARGED</option><option value="STORAGE">STORAGE</option>
+      </select>
+    </label>
+    <label>Charge Cycles <input type="number" x-model.number="newBat.cycle_count" /></label>
+  </div>
+  <div class="grid" x-show="newBat.pack_role !== 'flight'">
+    <label>Current Sorties Since Charge
+      <input type="number" min="0" x-model.number="newBat.flights_since_charge" placeholder="0" />
+    </label>
+    <label>Flights Per Charge Alert Limit
+      <input type="number" min="1" x-model.number="newBat.max_flights_per_charge" placeholder="4" />
+    </label>
+  </div>
+  <div style="margin-bottom:.75rem">
+    <small style="display:block;margin-bottom:.35rem">Photo</small>
+    <div class="grid">
+      <button type="button" class="outline" style="margin:0" @click="$refs.batCameraInput.click()">Take Photo</button>
+      <button type="button" class="outline" style="margin:0" @click="$refs.batGalleryInput.click()">Choose from Gallery</button>
+    </div>
+    <input type="file" accept="image/*" capture="environment" class="asset-photo-input" x-ref="batCameraInput" style="display:none" @change="uploadAssetPhoto($event, newBat)" />
+    <input type="file" accept="image/*" class="asset-photo-input" x-ref="batGalleryInput" style="display:none" @change="uploadAssetPhoto($event, newBat)" />
+    <div class="flex-row" style="margin-top:.4rem" x-show="newBat.photo_path">
+      <img class="thumb" :src="newBat.photo_path" />
+      <small>Photo attached ✓</small>
+    </div>
+  </div>
+  <button @click="if (await saveAsset('batteries', newBat)) showAddBattery = false">Save Battery</button>
+</article>
+
+<div style="margin-bottom:.65rem">
+  <input type="search" x-model="batSearch" placeholder="Search batteries (B01, 3S, 2200, LiPo, RX)..." style="margin-bottom:.4rem;padding:.35rem .75rem .35rem 2.4rem;font-size:.85rem" />
+  <div class="sub-tab-bar" style="margin-bottom:0">
+    <button type="button" :class="batFilter === 'all' && 'active'" @click="batFilter = 'all'">All</button>
+    <button type="button" :class="batFilter === 'ready' && 'active'" @click="batFilter = 'ready'">Ready</button>
+    <button type="button" :class="batFilter === 'needs_charge' && 'active'" @click="batFilter = 'needs_charge'">Needs Charge</button>
+    <button type="button" :class="batFilter === 'storage' && 'active'" @click="batFilter = 'storage'">Storage</button>
+    <button type="button" :class="batFilter === 'faults' && 'active'" @click="batFilter = 'faults'">Faults</button>
+  </div>
+</div>
+
+<template x-for="b in filteredBatteries()" :key="b.id">
+  <article class="flex-between">
+    <div class="flex-row" style="cursor:pointer;flex:1" @click="openInWorkbench('battery', b.id)">
+      <img class="thumb" :src="b.photo_path" x-show="b.photo_path" />
+      <div>
+        <strong x-text="`${b.short_code} · ${b.label}`"></strong>
+        <span class="badge" style="background:#dc2626;color:#fff" x-show="b.active_fault">FAULT</span>
+        <span class="badge" style="background:#78350f;color:#fcd34d" x-show="isOver48hFullCharge(b)">48h+ Full Charge</span>
+        <span class="pill" style="font-size:.7rem" x-show="(b.pack_role || 'flight') !== 'flight'" x-text="(b.pack_role || 'flight').toUpperCase()"></span><br>
+        <small x-text="`${b.chemistry || 'LiPo'} ${b.cell_count}S${b.parallel_count > 1 ? b.parallel_count + 'P' : ''} ${b.capacity_mah}mAh · ${b.cycle_count} cycles ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''} ${b.last_ir_mohms ? '· IR: ' + b.last_ir_mohms + ' mΩ' : ''}`"></small>
+        <div x-show="b.active_fault"><small style="color:#fca5a5" x-text="'Fault: ' + b.active_fault"></small></div>
+      </div>
+    </div>
+    <div class="flex-row">
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="b.active_fault" @click.stop="clearAssetFault('battery', b.id)">Mark Repaired</button>
+      <span class="badge" :class="b.status" x-text="b.status"></span>
+      <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" @click.stop="editBattery(b)">Edit</button>
+    </div>
+  </article>
+</template>
+</div>
+
+<div class="flex-between" style="margin:1.25rem 0 .5rem">
+  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.models = !fleetSections.models">
+    <strong x-text="(fleetSections.models ? '▾ ' : '▸ ') + 'Models (' + state.models.length + ')'"></strong>
+    <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('models') > 0" x-text="fleetFaultCount('models') + ' Fault'"></span>
+  </div>
+  <button class="outline" style="width:auto;margin:0" @click="resetModForm(); showAddModel = !showAddModel; fleetSections.models = true" x-text="showAddModel ? 'Cancel' : '+ Model'"></button>
+</div>
+<div x-show="fleetSections.models">
+<article x-show="showAddModel">
+  <strong x-text="newMod.id ? 'Edit Model ' + newMod.short_code : 'Add New Model'"></strong>
+  <div class="grid" style="margin-top:.5rem">
+    <label>QR Code <input x-model="newMod.short_code" placeholder="M01" /></label>
+    <label>Power Source
+      <select x-model="newMod.power_source">
+        <option value="Electric">Electric</option>
+        <option value="Glow">Glow</option>
+        <option value="Petrol">Petrol</option>
+        <option value="Turbine">Turbine</option>
+        <option value="None">None</option>
+        <template x-if="newMod.power_source && !['Electric','Glow','Petrol','Turbine','None'].includes(newMod.power_source)">
+          <option :value="newMod.power_source" x-text="newMod.power_source"></option>
+        </template>
+      </select>
+    </label>
+  </div>
+  <div class="grid">
+    <label>Model Name <input x-model="newMod.name" placeholder="Seagull Arising Star" /></label>
+    <label>Model Type
+      <select x-model="newMod.model_type">
+        <option value="Trainer">Trainer</option>
+        <option value="Sport">Sport</option>
+        <option value="Scale">Scale</option>
+        <option value="Warbird">Warbird</option>
+        <option value="3D">3D</option>
+        <option value="Glider">Glider</option>
+        <option value="EDF / Jet">EDF / Jet</option>
+        <option value="Helicopter">Helicopter</option>
+        <option value="Multirotor / Drone">Multirotor / Drone</option>
+        <template x-if="newMod.model_type && !['Trainer','Sport','Scale','Warbird','3D','Glider','EDF / Jet','Helicopter','Multirotor / Drone'].includes(newMod.model_type)">
+          <option :value="newMod.model_type" x-text="newMod.model_type"></option>
+        </template>
+      </select>
+    </label>
+  </div>
+  <div x-show="newMod.power_source === 'Electric'">
+    <div class="grid">
+      <label>Min Cells (S) <input type="number" x-model.number="newMod.min_cells" placeholder="3" /></label>
+      <label>Max Cells (S) <input type="number" x-model.number="newMod.max_cells" placeholder="4" /></label>
+      <label>Packs / Flight
+        <select x-model.number="newMod.packs_per_flight">
+          <option :value="1">1 Pack</option><option :value="2">2 Packs</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid">
+      <label>Min mAh <input type="number" x-model.number="newMod.min_mah" placeholder="1800" /></label>
+      <label>Max mAh <input type="number" x-model.number="newMod.max_mah" placeholder="3300" /></label>
+    </div>
+  </div>
+  <div class="grid">
+    <label>Rx / Ignition Pack
+      <select x-model="newMod.rx_battery_id">
+        <option value="">-- None --</option>
+        <template x-for="b in state.batteries" :key="b.id">
+          <option :value="b.id" x-text="`${b.short_code} — ${b.label}`"></option>
+        </template>
+      </select>
+    </label>
+    <label>Default Transmitter
+      <select x-model="newMod.default_transmitter_id">
+        <option value="">-- None --</option>
+        <template x-for="t in state.transmitters" :key="t.id">
+          <option :value="t.id" x-text="`${t.short_code} — ${t.name}`"></option>
+        </template>
+      </select>
+    </label>
+  </div>
+  <div class="grid">
+    <label>Default Mins <input type="number" x-model.number="newMod.default_flight_mins" /></label>
+    <label>Weight (kg) <input type="number" step="0.01" x-model.number="newMod.weight_kg" placeholder="2.45" /></label>
+  </div>
+  <div style="margin-bottom:.75rem">
+    <small style="display:block;margin-bottom:.35rem">Photo</small>
+    <div class="grid">
+      <button type="button" class="outline" style="margin:0" @click="$refs.modCameraInput.click()">Take Photo</button>
+      <button type="button" class="outline" style="margin:0" @click="$refs.modGalleryInput.click()">Choose from Gallery</button>
+    </div>
+    <input type="file" accept="image/*" capture="environment" class="asset-photo-input" x-ref="modCameraInput" style="display:none" @change="uploadAssetPhoto($event, newMod)" />
+    <input type="file" accept="image/*" class="asset-photo-input" x-ref="modGalleryInput" style="display:none" @change="uploadAssetPhoto($event, newMod)" />
+    <div class="flex-row" style="margin-top:.4rem" x-show="newMod.photo_path">
+      <img class="thumb" :src="newMod.photo_path" />
+      <small>Photo attached ✓</small>
+    </div>
+  </div>
+  <button @click="if (await saveAsset('models', newMod)) showAddModel = false">Save Model</button>
+</article>
+
+<div style="margin-bottom:.65rem">
+  <input type="search" x-model="modSearch" placeholder="Search models (M01, name, 3S, Electric, Trainer)..." style="margin-bottom:.4rem;padding:.35rem .75rem .35rem 2.4rem;font-size:.85rem" />
+  <div class="sub-tab-bar" style="margin-bottom:0">
+    <button type="button" :class="modFilter === 'all' && 'active'" @click="modFilter = 'all'">All</button>
+    <button type="button" :class="modFilter === 'electric' && 'active'" @click="modFilter = 'electric'">Electric</button>
+    <button type="button" :class="modFilter === 'ic' && 'active'" @click="modFilter = 'ic'">IC / Fuel</button>
+    <button type="button" :class="modFilter === 'glider' && 'active'" @click="modFilter = 'glider'">Glider</button>
+    <button type="button" :class="modFilter === 'faults' && 'active'" @click="modFilter = 'faults'">Faults</button>
+  </div>
+</div>
+
+<template x-for="m in filteredModels()" :key="m.id">
+  <article class="flex-between">
+    <div class="flex-row" style="cursor:pointer;flex:1" @click="openInWorkbench('model', m.id)">
+      <img class="thumb" :src="m.photo_path" x-show="m.photo_path" />
+      <div>
+        <strong x-text="`${m.short_code} · ${m.name}`"></strong>
+        <span class="badge" style="background:#dc2626;color:#fff" x-show="m.active_fault">FAULT</span>
+        <span class="pill" style="font-size:.7rem" x-text="m.power_source"></span><br>
+        <small x-text="`${m.total_flights} flights · ${(m.total_air_mins / 60).toFixed(1)} hrs ${m.min_cells ? '· ' + m.min_cells + (m.max_cells && m.max_cells !== m.min_cells ? '-' + m.max_cells : '') + 'S' : ''}`"></small>
+        <div x-show="m.active_fault"><small style="color:#fca5a5" x-text="'Fault: ' + m.active_fault"></small></div>
+      </div>
+    </div>
+    <div class="flex-row">
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="m.active_fault" @click.stop="clearAssetFault('model', m.id)">Mark Repaired</button>
+      <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" @click.stop="editModel(m)">Edit</button>
+    </div>
+  </article>
+</template>
+</div>
+
+<div class="flex-between" style="margin:1.25rem 0 .5rem">
+  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.transmitters = !fleetSections.transmitters">
+    <strong x-text="(fleetSections.transmitters ? '▾ ' : '▸ ') + 'Transmitters (' + state.transmitters.length + ')'"></strong>
+    <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('transmitters') > 0" x-text="fleetFaultCount('transmitters') + ' Fault'"></span>
+  </div>
+  <button class="outline" style="width:auto;margin:0" @click="newTx = { short_code: '', name: '', protocol: 'ELRS' }; showAddTx = !showAddTx; fleetSections.transmitters = true" x-text="showAddTx ? 'Cancel' : '+ TX'"></button>
+</div>
+<div x-show="fleetSections.transmitters">
+<article x-show="showAddTx">
+  <label>QR Code <input x-model="newTx.short_code" placeholder="T01" /></label>
+  <label>Radio Name <input x-model="newTx.name" placeholder="Taranis Q X7" /></label>
+  <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
+  <button @click="if (await saveAsset('transmitters', newTx)) showAddTx = false">Save Transmitter</button>
+</article>
+
+<div style="margin-bottom:.65rem" x-show="state.transmitters.length > 0">
+  <input type="search" x-model="txSearch" placeholder="Search transmitters (T01, name, ELRS)..." style="margin-bottom:.4rem;padding:.35rem .75rem .35rem 2.4rem;font-size:.85rem" />
+</div>
+
+<template x-for="t in filteredTransmitters()" :key="t.id">
+  <article class="flex-between">
+    <div style="cursor:pointer;flex:1" @click="openInWorkbench('transmitter', t.id)">
+      <strong x-text="`${t.short_code} · ${t.name}`"></strong>
+      <span class="badge" style="background:#dc2626;color:#fff" x-show="t.active_fault">FAULT</span><br>
+      <small x-text="`${t.protocol} · ${t.total_hours} hrs`"></small>
+      <div x-show="t.active_fault"><small style="color:#fca5a5" x-text="'Fault: ' + t.active_fault"></small></div>
+    </div>
+    <div class="flex-row">
+      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="t.active_fault" @click.stop="clearAssetFault('transmitter', t.id)">Mark Repaired</button>
+      <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" @click.stop="newTx = { ...t }; showAddTx = true">Edit</button>
+    </div>
+  </article>
+</template>
+</div>
+
+<div class="flex-between" style="margin:1.25rem 0 .5rem">
+  <strong style="cursor:pointer;flex:1" @click="fleetSections.sites = !fleetSections.sites" x-text="(fleetSections.sites ? '▾ ' : '▸ ') + 'Flying Sites (' + state.locations.length + ')'"></strong>
+  <button class="outline" style="width:auto;margin:0" @click="pinCurrentSite()">+ Pin Current GPS</button>
+</div>
+<div x-show="fleetSections.sites">
+  <div style="margin-bottom:.5rem" x-show="state.locations.length > 0">
+    <input type="search" x-model="siteSearch" placeholder="Search flying sites..." style="margin-bottom:.4rem;padding:.35rem .75rem .35rem 2.4rem;font-size:.85rem" />
+  </div>
+  <article>
+    <template x-for="loc in filteredLocations()" :key="loc.id">
+      <div style="padding:.35rem 0"><small x-text="`${loc.name} (${loc.radius_meters}m radius)`"></small></div>
+    </template>
+  </article>
+</div>

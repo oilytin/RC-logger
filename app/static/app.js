@@ -1,0 +1,1614 @@
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+
+const CHEM_VOLTAGES = {
+  LIPO: { full: 4.20, storage: 3.85, supportsStorage: true },
+  LIHV: { full: 4.35, storage: 3.85, supportsStorage: true },
+  'LI-ION': { full: 4.20, storage: 3.75, supportsStorage: true },
+  LIFE: { full: 3.60, storage: 3.30, supportsStorage: true },
+  NIMH: { full: 1.45, storage: null, supportsStorage: false },
+};
+
+const OCV_CURVES = {
+  LIPO: [[4.20, 100], [3.95, 70], [3.85, 50], [3.80, 35], [3.73, 20], [3.50, 0]],
+  LIHV: [[4.35, 100], [4.10, 75], [3.95, 55], [3.85, 40], [3.75, 20], [3.50, 0]],
+  'LI-ION': [[4.20, 100], [3.90, 70], [3.70, 50], [3.50, 25], [3.20, 0]],
+  LIFE: [[3.60, 100], [3.35, 75], [3.30, 50], [3.20, 20], [3.00, 0]],
+};
+
+function interpolateOcvSoc(chem, perCellV) {
+  const key = (chem || 'LiPo').trim().toUpperCase();
+  if (key === 'NIMH') return null;
+  const curve = OCV_CURVES[key] || OCV_CURVES.LIPO;
+  if (perCellV >= curve[0][0]) return 100;
+  const last = curve[curve.length - 1];
+  if (perCellV <= last[0]) return 0;
+  for (let i = 0; i < curve.length - 1; i++) {
+    const [vHi, sHi] = curve[i];
+    const [vLo, sLo] = curve[i + 1];
+    if (perCellV <= vHi && perCellV >= vLo) {
+      return Math.round(sLo + ((perCellV - vLo) / (vHi - vLo)) * (sHi - sLo));
+    }
+  }
+  return null;
+}
+
+function defaultState() {
+  return {
+    club_name: '',
+    user: null,
+    sessions: [],
+    models: [],
+    batteries: [],
+    transmitters: [],
+    locations: [],
+    logs: [],
+    maintenance_rules: [],
+    maintenance_logs: []
+  };
+}
+
+function readStorageJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function rcApp() {
+  return {
+    tab: 'scan',
+    online: navigator.onLine,
+    needsAuth: false,
+    joinToken: null,
+    joinName: '',
+    toast: '',
+    activeAlerts: [],
+    notifStatus: ('Notification' in window && Notification.permission === 'granted') ? 'Notifications Enabled ✓' : 'Enable Device Notifications',
+    pairUrl: '',
+    state: defaultState(),
+    offlineQueue: readStorageJson('rc_offline_queue', []),
+
+    tray: [],
+    quickModelId: '',
+    quickBatId: '',
+    manualBatchId: '',
+    scanIntent: 'flight',
+    dismissedModelMismatchKeys: [],
+    quickMaint: { category: 'Airframe', summary: '' },
+    quickFault: { summary: '' },
+    selectedModelId: '',
+    selectedBat1Id: '',
+    selectedBat2Id: '',
+    selectedRxBatId: '',
+    selectedTxId: '',
+    flightMins: 7,
+    flightNotes: '',
+    cellIrInput: '',
+    chargeMahReplaced: null,
+    detectedLocation: '',
+    weatherPreview: '',
+    weatherCache: {},
+    stickerRanges: { bat_start: 1, bat_end: 50, mod_start: 1, mod_end: 30, tx_start: 1, tx_end: 10 },
+
+    telemetryVoltage: null,
+    telemetryMahUsed: null,
+    flightCellIr: '',
+    lastFlightConfig: readStorageJson('rc_last_flight', null),
+
+    scannerOpen: false,
+    scannerStatus: '',
+    videoStream: null,
+    scanTimer: null,
+
+    showAddBattery: false, showAddModel: false, showAddTx: false, showAddRule: false,
+    fleetSections: { batteries: true, models: true, transmitters: true, sites: true },
+    batSearch: '',
+    batFilter: 'all',
+    modSearch: '',
+    txSearch: '',
+    siteSearch: '',
+    modFilter: 'all',
+    newBat: {},
+    newMod: {},
+    newTx: { short_code: '', name: '', protocol: 'ELRS' },
+    newRule: { asset_type: 'model', asset_id: '', title: '', interval_flights: 25 },
+    newMaintLog: { asset_type: 'model', asset_id: '', category: 'Airframe', summary: '' },
+    inviteLabel: '',
+    inviteRole: 'member',
+    generatedInvite: '',
+    pendingInvites: [],
+    adminUsers: [],
+    reissuedUserLink: '',
+    reissuedUserName: '',
+    supportRequests: [],
+    supportForm: { category: 'Privacy / Data Request', message: '' },
+    supportSubmitting: false,
+    analytics: null,
+    logFilterAsset: '',
+    logFilterEvent: 'ALL',
+    showBenchInsights: false,
+
+    isInAppBrowser: /FBAN|FBAV|Instagram|WhatsApp|Line/i.test(navigator.userAgent),
+    isIos: /iPhone|iPad|iPod/i.test(navigator.userAgent),
+    isStandalone: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
+    deferredInstallPrompt: null,
+    installDismissed: false,
+
+    // Auto-scan toggle (persisted in localStorage)
+    autoScan: localStorage.getItem('rc_auto_scan') === '1',
+
+    // Account sub-tab: 'logs' | 'account' | 'privacy'
+    accountSubTab: 'logs',
+
+    async init() {
+      this.$watch('tab', (val) => {
+        if (val === 'admin' && this.state.user?.role !== 'admin') {
+          this.tab = 'scan';
+          return;
+        }
+        if ((val === 'account' || val === 'admin') && this.online) {
+          this.loadAnalytics();
+        }
+      });
+      this.$watch('detectedLocation', (val) => {
+        this.fetchWeatherPreview(val);
+      });
+      this.resetBatForm();
+      this.resetModForm();
+      window.addEventListener('online', () => { this.online = true; this.flushQueue(); });
+      window.addEventListener('offline', () => { this.online = false; });
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this.deferredInstallPrompt = e;
+      });
+      window.addEventListener('appinstalled', () => {
+        this.isStandalone = true;
+        this.deferredInstallPrompt = null;
+      });
+
+      const path = window.location.pathname;
+      if (path.startsWith('/join/')) {
+        this.joinToken = path.split('/join/')[1];
+        return;
+      }
+      if (path.startsWith('/pair/')) {
+        const pairToken = path.split('/pair/')[1];
+        const res = await fetch(`/api/pair/${pairToken}`, { method: 'POST' });
+        if (!res.ok) return alert('Pairing link expired or already used.');
+        window.history.replaceState({}, '', '/');
+      }
+
+      const cached = readStorageJson('rc_cached_state', null);
+      if (cached && typeof cached === 'object') {
+        this.state = { ...defaultState(), ...cached };
+      }
+
+      await this.refreshState();
+      this.detectGeofence();
+
+      const codeMatch = path.match(/^\/([BMT]\d{2,3})$/i);
+      if (codeMatch) {
+        this.resolveScannedCode(codeMatch[1].toUpperCase());
+        window.history.replaceState({}, '', '/');
+        // Auto-scan: open camera after first deep-link item lands in tray
+        if (this.autoScan && !this.scannerOpen) this.toggleScanner();
+      }
+      // Auto-scan: open camera on empty-tray fresh launch (no deep link)
+      if (this.autoScan && !codeMatch && this.tray.length === 0 && !this.scannerOpen) {
+        this.toggleScanner();
+      }
+    },
+
+    clearPhotoInputs() {
+      document.querySelectorAll('.asset-photo-input').forEach((el) => { el.value = ''; });
+    },
+
+    resetBatForm() {
+      this.newBat = { id: null, short_code: '', label: '', chemistry: 'LiPo', cell_count: 3, parallel_count: 1, capacity_mah: 2200, charge_c: 1, discharge_c: 45, weight_g: null, pack_role: 'flight', max_flights_per_charge: 1, flights_since_charge: 0, status: 'READY', cycle_count: 0, photo_path: null };
+      this.clearPhotoInputs();
+    },
+    editBattery(b) { this.newBat = { ...b }; this.clearPhotoInputs(); this.showAddBattery = true; },
+
+    resetModForm() {
+      this.newMod = { id: null, short_code: '', name: '', model_type: 'Sport', power_source: 'Electric', min_cells: null, max_cells: null, packs_per_flight: 1, min_mah: null, max_mah: null, rx_battery_id: '', preferred_battery_ids: [], default_transmitter_id: '', default_flight_mins: 7, weight_kg: null, official_id: '', total_flights: 0, total_air_mins: 0, photo_path: null };
+      this.clearPhotoInputs();
+    },
+    editModel(m) { this.newMod = { ...m }; this.clearPhotoInputs(); this.showAddModel = true; },
+
+    notify(msg) {
+      this.toast = msg;
+      setTimeout(() => { if (this.toast === msg) this.toast = ''; }, 3500);
+    },
+
+    async copyText(text, label = 'Link copied') {
+      if (!text) return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          this.notify(label);
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        if (document.execCommand('copy')) this.notify(label);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    },
+
+    async enableNotifications() {
+      if (!('Notification' in window)) return alert('Browser notifications are not supported on this device.');
+      const perm = await Notification.requestPermission();
+      this.notifStatus = perm === 'granted' ? 'Notifications Enabled ✓' : 'Permission Blocked in Browser';
+      if (perm === 'granted') this.pushSystemNotification((this.state?.club_name ? `${this.state.club_name} RC Logger` : 'RC Logger'), 'Field alerts enabled for Rx pack limits and maintenance.');
+    },
+
+    async pushSystemNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        reg.showNotification(title, { body, icon: '/icon-192.png', data: { url: '/' } });
+      }
+    },
+
+    async submitJoin() {
+      const res = await fetch(`/api/join/${this.joinToken}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: this.joinName })
+      });
+      if (!res.ok) return alert('Invalid or already used invite link.');
+      window.history.replaceState({}, '', '/');
+      this.joinToken = null;
+      await this.refreshState();
+    },
+
+    async refreshState() {
+      try {
+        const res = await fetch('/api/state');
+        if (res.status === 401) { this.needsAuth = true; return; }
+        if (res.ok) {
+          this.needsAuth = false;
+          this.state = { ...defaultState(), ...(await res.json()) };
+          try {
+            localStorage.setItem('rc_cached_state', JSON.stringify(this.state));
+          } catch (e) { /* Ignore storage quota errors */ }
+          if (this.state.models.length && !this.newRule.asset_id) {
+            this.newRule.asset_id = this.state.models[0].id;
+            this.newMaintLog.asset_id = this.state.models[0].id;
+          }
+          if (this.state.user?.role === 'admin') await this.loadAdminUsers();
+          this.loadAnalytics();
+          if (this.tab === 'admin' && this.state.user?.role !== 'admin') {
+            this.tab = 'scan';
+          }
+        }
+      } catch (e) { /* Offline fallback */ }
+    },
+
+    resolveScannedCode(code) {
+      if (code.startsWith('M')) {
+        const m = this.state.models.find(x => x.short_code === code);
+        if (m) this.addToTray('model', m.id);
+      } else if (code.startsWith('B')) {
+        const b = this.state.batteries.find(x => x.short_code === code);
+        if (b) this.addToTray('battery', b.id);
+      } else if (code.startsWith('T')) {
+        const t = this.state.transmitters.find(x => x.short_code === code);
+        if (t) this.addToTray('transmitter', t.id);
+      }
+    },
+
+    openInWorkbench(type, id) {
+      this.tray = [];
+      this.addToTray(type, id);
+      this.tab = 'scan';
+    },
+
+    addToTray(type, id) {
+      this.telemetryVoltage = null;
+      this.telemetryMahUsed = null;
+      this.flightCellIr = '';
+      this.flightNotes = '';
+      this.dismissedModelMismatchKeys = [];
+      if (type === 'model' || type === 'transmitter') {
+        this.tray = this.tray.filter(x => x.type !== type);
+      }
+      if (!this.tray.some(x => x.type === type && x.id === id)) {
+        this.tray.push({ type, id });
+      }
+      this.syncTraySelections();
+    },
+
+    removeFromTray(idx) {
+      this.tray.splice(idx, 1);
+      this.dismissedModelMismatchKeys = [];
+      this.syncTraySelections();
+    },
+
+    clearTray() {
+      this.tray = [];
+      this.scanIntent = 'flight';
+      this.dismissedModelMismatchKeys = [];
+      this.quickMaint.summary = '';
+      this.quickFault.summary = '';
+      this.telemetryVoltage = null;
+      this.telemetryMahUsed = null;
+      this.flightCellIr = '';
+      this.flightNotes = '';
+      this.selectedModelId = '';
+      this.selectedBat1Id = '';
+      this.selectedBat2Id = '';
+      this.selectedRxBatId = '';
+      this.selectedTxId = '';
+    },
+
+    trayModel() {
+      const item = this.tray.find(x => x.type === 'model');
+      return item ? this.state.models.find(m => m.id === item.id) : null;
+    },
+
+    trayBatteries() {
+      return this.tray
+        .filter(x => x.type === 'battery')
+        .map(x => this.state.batteries.find(b => b.id === x.id))
+        .filter(Boolean);
+    },
+
+    trayTx() {
+      const item = this.tray.find(x => x.type === 'transmitter');
+      return item ? this.state.transmitters.find(t => t.id === item.id) : null;
+    },
+
+    trayChipLabel(item) {
+      if (item.type === 'model') {
+        const m = this.state.models.find(x => x.id === item.id);
+        return m ? `${m.short_code} · ${m.name}` : item.id;
+      }
+      if (item.type === 'battery') {
+        const b = this.state.batteries.find(x => x.id === item.id);
+        return b ? `${b.short_code} · ${b.label} (${b.status})` : item.id;
+      }
+      const t = this.state.transmitters.find(x => x.id === item.id);
+      return t ? `${t.short_code} · ${t.name}` : item.id;
+    },
+
+    syncTraySelections() {
+      const m = this.trayModel();
+      const bats = this.trayBatteries();
+      const tx = this.trayTx();
+
+      const flightBats = bats.filter(b => (b.pack_role || 'flight') === 'flight');
+      const rxBats = bats.filter(b => b.pack_role === 'rx');
+
+      if (m) {
+        this.selectedModelId = m.id;
+        this.flightMins = m.default_flight_mins || 7;
+        this.selectedTxId = tx ? tx.id : (m.default_transmitter_id || '');
+        this.selectedRxBatId = rxBats[0]?.id || m.rx_battery_id || '';
+        if (flightBats.length) {
+          this.selectedBat1Id = flightBats[0].id;
+          this.selectedBat2Id = flightBats[1]?.id || '';
+        } else if (m.power_source === 'Electric') {
+          const compat = this.sortedBatteries('flight', m).filter(b => b.status === 'READY');
+          this.selectedBat1Id = compat[0]?.id || '';
+          this.selectedBat2Id = (m.packs_per_flight === 2 && compat[1]) ? compat[1].id : '';
+        } else {
+          this.selectedBat1Id = '';
+          this.selectedBat2Id = '';
+        }
+      } else if (bats.length) {
+        const b0 = bats[0];
+        if (b0.pack_role === 'rx') {
+          this.selectedRxBatId = b0.id;
+          this.selectedBat1Id = '';
+          const linkedMod = this.state.models.find(x => x.rx_battery_id === b0.id || x.id === b0.last_model_id);
+          this.selectedModelId = linkedMod?.id || '';
+        } else {
+          this.selectedBat1Id = flightBats[0]?.id || b0.id;
+          this.selectedBat2Id = flightBats[1]?.id || '';
+          const compat = this.compatibleModelsForPrimaryBat();
+          this.selectedModelId = b0.last_model_id || compat[0]?.id || (this.state.models[0]?.id || '');
+        }
+        this.onModelChange(false);
+        if (tx) this.selectedTxId = tx.id;
+      } else if (tx) {
+        this.selectedTxId = tx.id;
+      }
+
+      // Smart defaults for explicit 4-pill intent bar
+      if (m) {
+        this.scanIntent = 'flight';
+        this.quickMaint.category = 'Airframe';
+      } else if (bats.length && !tx) {
+        this.scanIntent = 'battery';
+        this.quickMaint.category = 'Battery / Pack';
+      } else if (tx) {
+        this.scanIntent = 'flight';
+        this.quickMaint.category = 'Transmitter';
+      }
+    },
+
+    onModelChange(autoPickBat = true) {
+      const m = this.state.models.find(x => x.id === this.selectedModelId);
+      if (!m) return;
+      this.flightMins = m.default_flight_mins || 7;
+      if (!this.trayTx() && m.default_transmitter_id) this.selectedTxId = m.default_transmitter_id;
+      if (!this.trayBatteries().some(b => b.pack_role === 'rx')) {
+        this.selectedRxBatId = m.rx_battery_id || '';
+      }
+      if (autoPickBat && !this.trayBatteries().length && m.power_source === 'Electric') {
+        const compat = this.sortedBatteries('flight', m).filter(b => b.status === 'READY');
+        this.selectedBat1Id = compat[0]?.id || '';
+      }
+    },
+
+    setScanIntent(intent) {
+      this.scanIntent = intent;
+      if (intent === 'maintenance') {
+        const target = this.quickTargetAsset();
+        if (target?.asset_type === 'battery') this.quickMaint.category = 'Battery / Pack';
+        else if (target?.asset_type === 'transmitter') this.quickMaint.category = 'Transmitter';
+        else this.quickMaint.category = 'Airframe';
+      }
+    },
+
+    isFlightMode() {
+      return this.tray.length > 0 && this.scanIntent === 'flight';
+    },
+
+    isBatteryMode() {
+      return this.tray.length > 0 && this.scanIntent === 'battery';
+    },
+
+    isMaintenanceMode() {
+      return this.tray.length > 0 && this.scanIntent === 'maintenance';
+    },
+
+    isFaultMode() {
+      return this.tray.length > 0 && this.scanIntent === 'fault';
+    },
+
+    quickTargetAsset() {
+      const m = this.trayModel();
+      if (m) return { asset_type: 'model', asset_id: m.id, label: `${m.short_code} — ${m.name}` };
+      const b = this.trayBatteries()[0];
+      if (b) return { asset_type: 'battery', asset_id: b.id, label: `${b.short_code} — ${b.label}` };
+      const t = this.trayTx();
+      if (t) return { asset_type: 'transmitter', asset_id: t.id, label: `${t.short_code} — ${t.name}` };
+      return null;
+    },
+
+    primaryBattery() {
+      const bats = this.trayBatteries();
+      if (bats.length) return bats[0];
+      if (this.selectedBat1Id) return this.state.batteries.find(b => b.id === this.selectedBat1Id) || null;
+      if (this.selectedRxBatId) return this.state.batteries.find(b => b.id === this.selectedRxBatId) || null;
+      return null;
+    },
+
+    flightVoltageText() {
+      const b = this.primaryBattery();
+      if (!this.telemetryVoltage || !b || !b.cell_count) return '';
+      const perCell = this.telemetryVoltage / b.cell_count;
+      return `Per cell: ${perCell.toFixed(2)} V/cell ${perCell < 3.70 ? '⚠️ Low' : ''}`;
+    },
+
+    flightMahText() {
+      const b = this.primaryBattery();
+      if (!this.telemetryMahUsed || !b || !b.capacity_mah) return '';
+      const pct = Math.round((this.telemetryMahUsed / b.capacity_mah) * 100);
+      return `Used: ${pct}% ${pct > 80 ? '⚠️ >80%' : ''}`;
+    },
+
+    estimatedMahInfo() {
+      const b = this.primaryBattery();
+      if (!this.telemetryVoltage || !b || !b.cell_count || !b.capacity_mah) return null;
+      const perCell = this.telemetryVoltage / b.cell_count;
+      const soc = interpolateOcvSoc(b.chemistry, perCell);
+      if (soc === null) return null;
+      const pctUsed = Math.max(0, Math.min(100, 100 - soc));
+      const mah = Math.round((b.capacity_mah * pctUsed) / 100);
+      return { mah, pct: pctUsed };
+    },
+
+    estimatedMahText() {
+      const est = this.estimatedMahInfo();
+      return est ? `~est. ${est.mah} mAh (${est.pct}% used)` : '';
+    },
+
+    replacedPctText() {
+      const bats = this.trayBatteries();
+      const totalCap = bats.length
+        ? bats.reduce((sum, b) => sum + (b.capacity_mah || 0), 0)
+        : (this.primaryBattery()?.capacity_mah || 0);
+      if (!this.chargeMahReplaced || !totalCap) return '';
+      const pct = Math.round((this.chargeMahReplaced / totalCap) * 100);
+      return `Replaced: ${pct}% ${pct > 80 ? '⚠️ >80%' : ''}`;
+    },
+
+    chemMeta(chem) {
+      const key = (chem || 'LiPo').trim().toUpperCase();
+      return CHEM_VOLTAGES[key] || CHEM_VOLTAGES.LIPO;
+    },
+
+    sharedChemMeta() {
+      const bats = this.trayBatteries();
+      if (!bats.length) return null;
+      const chems = new Set(bats.map(b => (b.chemistry || 'LiPo').trim().toUpperCase()));
+      if (chems.size !== 1) return null;
+      return this.chemMeta(bats[0].chemistry);
+    },
+
+    batteryChargeLabel() {
+      const bats = this.trayBatteries();
+      const meta = this.sharedChemMeta();
+      const v = meta ? ` ${meta.full.toFixed(2)}V` : '';
+      if (bats.length > 1) return `LOG FULL CHARGE${v} (${bats.length})`;
+      return meta ? `LOG FULL CHARGE (${meta.full.toFixed(2)} V)` : 'LOG FULL CHARGE';
+    },
+
+    batteryStorageLabel() {
+      const bats = this.trayBatteries();
+      const meta = this.sharedChemMeta();
+      const v = (meta && meta.storage != null) ? ` ${meta.storage.toFixed(2)}V` : '';
+      if (bats.length > 1) return `LOG STORAGE${v} (${bats.length})`;
+      return (meta && meta.storage != null) ? `LOG STORAGE (${meta.storage.toFixed(2)} V)` : 'LOG STORAGE';
+    },
+
+    allSelectedStatus(status) {
+      const bats = this.trayBatteries();
+      return bats.length > 0 && bats.every(b => b.status === status);
+    },
+
+    anySelectedNoStorage() {
+      return this.trayBatteries().some(b => !this.chemMeta(b.chemistry).supportsStorage);
+    },
+
+    activeModel() {
+      return this.trayModel() || this.state.models.find(m => m.id === this.selectedModelId) || null;
+    },
+
+    primaryPhoto() {
+      return this.trayModel()?.photo_path || this.primaryBattery()?.photo_path || '';
+    },
+
+    workbenchTitle() {
+      const m = this.trayModel();
+      const b = this.trayBatteries()[0];
+      const t = this.trayTx();
+      if (m && b) return `${m.short_code} + ${b.short_code}`;
+      if (m) return `${m.short_code} — ${m.name}`;
+      if (b) return `${b.short_code} — ${b.label}`;
+      if (t) return `${t.short_code} — ${t.name}`;
+      return '';
+    },
+
+    workbenchSubtitle() {
+      const m = this.trayModel();
+      const b = this.trayBatteries()[0];
+      const t = this.trayTx();
+      if (m) return `${m.power_source} · ${m.total_flights} flights · ${(m.total_air_mins / 60).toFixed(1)} hrs`;
+      if (b) return `${b.chemistry || 'LiPo'} ${b.cell_count}S ${b.capacity_mah}mAh · ${b.cycle_count} cycles ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''}`;
+      if (t) return `${t.protocol} · ${t.total_hours} stick hrs`;
+      return '';
+    },
+
+    needsFlightBattery() {
+      const m = this.activeModel();
+      const b = this.trayBatteries()[0];
+      if (b && (b.pack_role || 'flight') === 'flight') return true;
+      return !m || m.power_source === 'Electric';
+    },
+
+    needsSecondBattery() {
+      const m = this.activeModel();
+      return (m && m.packs_per_flight === 2) || this.trayBatteries().length >= 2 || Boolean(this.selectedBat2Id);
+    },
+
+    needsRxBattery() {
+      const m = this.activeModel();
+      const b = this.trayBatteries()[0];
+      return Boolean((b && b.pack_role === 'rx') || (m && (m.power_source !== 'Electric' || m.rx_battery_id)));
+    },
+
+    flightButtonSubtitle() {
+      const m = this.activeModel();
+      const b1 = this.state.batteries.find(b => b.id === this.selectedBat1Id);
+      const b2 = this.state.batteries.find(b => b.id === this.selectedBat2Id);
+      const rx = this.state.batteries.find(b => b.id === this.selectedRxBatId);
+      const parts = [m ? m.name : 'Unlisted Model'];
+      if (b1 && this.needsFlightBattery()) parts.push(b1.short_code + (b2 ? '+' + b2.short_code : ''));
+      if (rx && this.needsRxBattery()) parts.push('Rx:' + rx.short_code);
+      return parts.join(' · ');
+    },
+
+    sortedBatteries(roleFilter = null, model = null) {
+      return [...this.state.batteries]
+        .filter(b => !roleFilter || (b.pack_role || 'flight') === roleFilter)
+        .sort((a, b) => {
+          const aReady = a.status === 'READY' ? 0 : 1;
+          const bReady = b.status === 'READY' ? 0 : 1;
+          if (aReady !== bReady) return aReady - bReady;
+          if (model) {
+            const aFit = (!model.min_cells || a.cell_count >= model.min_cells) && (!model.max_cells || a.cell_count <= model.max_cells) ? 0 : 1;
+            const bFit = (!model.min_cells || b.cell_count >= model.min_cells) && (!model.max_cells || b.cell_count <= model.max_cells) ? 0 : 1;
+            if (aFit !== bFit) return aFit - bFit;
+          }
+          return (a.short_code || '').localeCompare(b.short_code || '');
+        });
+    },
+
+    compatibleModelsForPrimaryBat() {
+      const b = this.trayBatteries()[0];
+      if (!b || (b.pack_role || 'flight') !== 'flight') return [];
+      return this.state.models.filter(m =>
+        m.power_source === 'Electric' &&
+        (!m.min_cells || b.cell_count >= m.min_cells) &&
+        (!m.max_cells || b.cell_count <= m.max_cells) &&
+        (!m.min_mah || b.capacity_mah >= m.min_mah) &&
+        (!m.max_mah || b.capacity_mah <= m.max_mah)
+      );
+    },
+
+    batchMismatchError() {
+      if (!this.isBatteryMode()) return '';
+      const bats = this.trayBatteries();
+      if (bats.length < 2) return '';
+      const cells = new Set(bats.map(b => b.cell_count));
+      const chems = new Set(bats.map(b => (b.chemistry || 'LiPo').trim().toUpperCase()));
+      if (cells.size > 1 || chems.size > 1) {
+        const desc = bats.map(b => `${b.short_code} (${b.cell_count}S ${b.chemistry || 'LiPo'})`).join(', ');
+        return `Unsafe parallel mix: ${desc}. Remove incompatible pack(s) before charging or discharging.`;
+      }
+      return '';
+    },
+
+    airworthinessStatus() {
+      const reasons = [];
+      let level = 'ok';
+      const dueRules = Array.isArray(this.state.maintenance_rules) ? this.state.maintenance_rules : [];
+      const checkedKeys = new Set();
+
+      const checkAsset = (type, item, label) => {
+        if (!item) return;
+        const key = `${type}_${item.id}`;
+        if (checkedKeys.has(key)) return;
+        checkedKeys.add(key);
+
+        if (item.active_fault) {
+          level = 'danger';
+          reasons.push(`${label}: Fault — ${item.active_fault}`);
+        }
+        for (const r of dueRules) {
+          if (r.is_due && r.asset_type === type && r.asset_id === item.id) {
+            if (level === 'ok') level = 'warn';
+            reasons.push(`${label}: Maintenance due (${r.title}${r.due_reason ? ' · ' + r.due_reason : ''})`);
+          }
+        }
+      };
+
+      const m = this.activeModel();
+      if (m) checkAsset('model', m, m.short_code || m.name);
+
+      for (const b of this.trayBatteries()) {
+        checkAsset('battery', b, b.short_code || b.label);
+      }
+      if (this.needsFlightBattery() && this.selectedBat1Id) {
+        const b1 = this.state.batteries.find(x => x.id === this.selectedBat1Id);
+        if (b1) checkAsset('battery', b1, b1.short_code || b1.label);
+      }
+      if (this.needsSecondBattery() && this.selectedBat2Id) {
+        const b2 = this.state.batteries.find(x => x.id === this.selectedBat2Id);
+        if (b2) checkAsset('battery', b2, b2.short_code || b2.label);
+      }
+      const rx = this.needsRxBattery() ? this.state.batteries.find(b => b.id === this.selectedRxBatId) : null;
+      if (rx) {
+        checkAsset('battery', rx, rx.short_code || rx.label);
+        const sorties = rx.flights_since_charge || 0;
+        const limit = rx.max_flights_per_charge || 4;
+        if (sorties >= limit) {
+          if (level === 'ok') level = 'warn';
+          reasons.push(`Rx ${rx.short_code}: ${sorties}/${limit} sorties since charge`);
+        }
+      }
+
+      const t = this.trayTx() || this.state.transmitters.find(x => x.id === this.selectedTxId);
+      if (t) checkAsset('transmitter', t, t.short_code || t.name);
+
+      return { level, reasons };
+    },
+
+    flightStateWarnings() {
+      if (!this.isFlightMode()) return [];
+      const warnings = [];
+      const batIds = [];
+      if (this.needsFlightBattery() && this.selectedBat1Id) batIds.push(this.selectedBat1Id);
+      if (this.needsSecondBattery() && this.selectedBat2Id && !batIds.includes(this.selectedBat2Id)) batIds.push(this.selectedBat2Id);
+
+      for (const bid of batIds) {
+        const b = this.state.batteries.find(x => x.id === bid);
+        if (!b || (b.pack_role || 'flight') !== 'flight') continue;
+        if (b.status === 'DISCHARGED' || b.status === 'STORAGE') {
+          const stV = this.chemMeta(b.chemistry).storage;
+          warnings.push({
+            batId: b.id,
+            title: `${b.short_code} is ${b.status}`,
+            detail: b.status === 'DISCHARGED'
+              ? 'This pack was not logged as charged after its last flight.'
+              : (stV != null ? `This pack is currently at storage voltage (${stV.toFixed(2)} V).` : 'This pack is currently in storage.'),
+            dismissLabel: 'Dismiss (Log Missed Charge)'
+          });
+        }
+      }
+
+      const rx = this.needsRxBattery() ? this.state.batteries.find(b => b.id === this.selectedRxBatId) : null;
+      if (rx) {
+        const sorties = rx.flights_since_charge || 0;
+        const limit = rx.max_flights_per_charge || 4;
+        if (sorties >= limit) {
+          warnings.push({
+            rxId: rx.id,
+            title: `Rx Pack ${rx.short_code} Charge Due (${sorties}/${limit} flights)`,
+            detail: `${rx.label} has reached its configured flight limit since last charge.`,
+            rxChargeNow: true
+          });
+        }
+      }
+      return warnings;
+    },
+
+    modelMismatchWarnings() {
+      if (!this.isFlightMode()) return [];
+      const m = this.activeModel();
+      if (!m) return [];
+      const warnings = [];
+      const prefs = Array.isArray(m.preferred_battery_ids) ? m.preferred_battery_ids : [];
+      const prefBats = prefs.map(id => this.state.batteries.find(b => b.id === id)).filter(Boolean);
+
+      const batIds = [];
+      if (this.needsFlightBattery() && this.selectedBat1Id) batIds.push(this.selectedBat1Id);
+      if (this.needsSecondBattery() && this.selectedBat2Id && !batIds.includes(this.selectedBat2Id)) batIds.push(this.selectedBat2Id);
+
+      for (const bid of batIds) {
+        const b = this.state.batteries.find(x => x.id === bid);
+        if (!b || (b.pack_role || 'flight') !== 'flight') continue;
+        if (prefs.includes(b.id)) continue;
+        if (this.dismissedModelMismatchKeys.includes(`${m.id}:${b.id}`)) continue;
+
+        const cellOut = m.power_source === 'Electric' && ((m.min_cells && b.cell_count < m.min_cells) || (m.max_cells && b.cell_count > m.max_cells));
+        const notPreferred = prefs.length > 0;
+        const prefChemDiff = prefBats.length > 0 && !prefBats.some(p => (p.chemistry || 'LiPo').toUpperCase() === (b.chemistry || 'LiPo').toUpperCase() && p.cell_count === b.cell_count);
+
+        if (cellOut || notPreferred || prefChemDiff) {
+          const reasons = [];
+          if (cellOut) reasons.push(`${b.cell_count}S outside ${m.min_cells || '?'}-${m.max_cells || '?'}S`);
+          if (notPreferred) reasons.push('not in model preferred batteries');
+          warnings.push({
+            modelId: m.id,
+            batId: b.id,
+            title: `Model–Battery Mismatch (${b.short_code} → ${m.short_code})`,
+            detail: `${b.short_code} (${b.cell_count}S ${b.chemistry || 'LiPo'}) is ${reasons.join(' and ')}.`
+          });
+        }
+      }
+      return warnings;
+    },
+
+    batteryStateWarnings() {
+      if (!this.isBatteryMode()) return [];
+      const warnings = [];
+      for (const bat of this.trayBatteries()) {
+        if (bat.status === 'READY') {
+          warnings.push({
+            batId: bat.id,
+            title: `${bat.short_code} is already READY`,
+            detail: 'Pack is already marked READY. Log a prior discharge before charging again.',
+            dismissLabel: 'Dismiss (Log Prior Discharge)'
+          });
+        }
+      }
+      return warnings;
+    },
+
+    async silentLogMissedCharge(batId) {
+      await this.postOrQueue({
+        event_type: 'CHARGE',
+        battery_ids: [batId],
+        mah_replaced: null,
+        cell_ir_mohms: '',
+        override_note: 'Silent missed charge'
+      });
+      this.notify('Missed charge logged (READY)');
+    },
+
+    async silentLogPriorDischarge(batId) {
+      await this.postOrQueue({
+        event_type: 'DISCHARGE',
+        battery_ids: [batId],
+        override_note: 'Silent prior discharge'
+      });
+      this.notify('Prior discharge logged (DISCHARGED)');
+    },
+
+    async addPreferredAndDismiss(modelId, batId) {
+      try {
+        const res = await fetch(`/api/assets/models/${modelId}/preferred-batteries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ battery_id: batId })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const m = this.state.models.find(x => x.id === modelId);
+          if (m) m.preferred_battery_ids = data.preferred_battery_ids;
+          await this.refreshState();
+          this.notify('Added to model preferred batteries');
+          return;
+        }
+      } catch (e) { /* Offline fallback */ }
+      this.dismissModelMismatch(modelId, batId);
+    },
+
+    dismissModelMismatch(modelId, batId) {
+      const key = `${modelId}:${batId}`;
+      if (!this.dismissedModelMismatchKeys.includes(key)) {
+        this.dismissedModelMismatchKeys.push(key);
+      }
+    },
+
+    async postOrQueue(payload) {
+      payload.timestamp = new Date().toISOString();
+      try {
+        const res = await fetch('/api/log', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Server error');
+        const data = await res.json();
+        await this.refreshState();
+        return data;
+      } catch (e) {
+        this.offlineQueue.push(payload);
+        localStorage.setItem('rc_offline_queue', JSON.stringify(this.offlineQueue));
+        this.notify('Saved offline — will sync automatically when online.');
+        return { ok: true, offline: true, log_ids: [], alerts: [] };
+      }
+    },
+
+    async flushQueue() {
+      if (!this.offlineQueue.length) return;
+      const remaining = [];
+      for (const item of this.offlineQueue) {
+        try {
+          const res = await fetch('/api/log', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
+          });
+          if (!res.ok) remaining.push(item);
+        } catch (e) { remaining.push(item); }
+      }
+      this.offlineQueue = remaining;
+      localStorage.setItem('rc_offline_queue', JSON.stringify(remaining));
+      if (!remaining.length) { this.notify('Offline logs synced.'); await this.refreshState(); }
+    },
+
+    async executeFlight(overrideMode = null, overrideNote = '') {
+      const batIds = [];
+      if (this.needsFlightBattery() && this.selectedBat1Id) batIds.push(this.selectedBat1Id);
+      if (this.needsSecondBattery() && this.selectedBat2Id && !batIds.includes(this.selectedBat2Id)) batIds.push(this.selectedBat2Id);
+      const rxIds = (this.needsRxBattery() && this.selectedRxBatId) ? [this.selectedRxBatId] : [];
+
+      const est = (!this.telemetryMahUsed && this.telemetryVoltage) ? this.estimatedMahInfo() : null;
+      const mahToSend = this.telemetryMahUsed ? Number(this.telemetryMahUsed) : (est ? est.mah : null);
+      const mahEstimated = Boolean(!this.telemetryMahUsed && est);
+      const minsLogged = this.flightMins;
+
+      const res = await this.postOrQueue({
+        event_type: 'FLIGHT',
+        battery_ids: batIds,
+        rx_battery_ids: rxIds,
+        model_id: this.selectedModelId || null,
+        transmitter_id: this.selectedTxId || null,
+        location_name: this.detectedLocation,
+        weather_summary: this.weatherPreview || '',
+        flight_mins: minsLogged,
+        end_voltage: this.telemetryVoltage ? Number(this.telemetryVoltage) : null,
+        mah_used: mahToSend,
+        mah_estimated: mahEstimated,
+        cell_ir_mohms: this.flightCellIr ? String(this.flightCellIr).trim() : '',
+        override_mode: overrideMode,
+        override_note: overrideNote,
+        notes: this.flightNotes || ''
+      });
+
+      const lastCfg = {
+        model_id: this.selectedModelId || '',
+        bat1_id: this.selectedBat1Id || '',
+        bat2_id: this.selectedBat2Id || '',
+        rx_bat_id: this.selectedRxBatId || '',
+        tx_id: this.selectedTxId || '',
+        flight_mins: minsLogged
+      };
+      this.lastFlightConfig = lastCfg;
+      try {
+        localStorage.setItem('rc_last_flight', JSON.stringify(lastCfg));
+      } catch (e) {}
+
+      if (res.alerts && res.alerts.length) {
+        for (const al of res.alerts) {
+          this.activeAlerts.push(al);
+          this.pushSystemNotification((this.state?.club_name ? `${this.state.club_name} Flight Alert` : 'RC Flight Alert'), al);
+        }
+      }
+
+      this.clearTray();
+      this.notify(`Flight logged (${minsLogged} min)`);
+    },
+
+    repeatLastFlightLabel() {
+      const cfg = this.lastFlightConfig;
+      if (!cfg) return 'Repeat Last Flight';
+      const m = this.state.models.find(x => x.id === cfg.model_id);
+      const b1 = this.state.batteries.find(x => x.id === cfg.bat1_id);
+      const parts = [m ? m.short_code : null, b1 ? b1.short_code : null].filter(Boolean);
+      return parts.length ? `Repeat Last Flight (${parts.join(' + ')})` : 'Repeat Last Flight';
+    },
+
+    repeatLastFlight() {
+      const cfg = this.lastFlightConfig;
+      if (!cfg) return;
+      this.clearTray();
+      if (cfg.model_id && this.state.models.some(m => m.id === cfg.model_id)) {
+        this.tray.push({ type: 'model', id: cfg.model_id });
+      }
+      if (cfg.bat1_id && this.state.batteries.some(b => b.id === cfg.bat1_id)) {
+        this.tray.push({ type: 'battery', id: cfg.bat1_id });
+      }
+      if (cfg.bat2_id && this.state.batteries.some(b => b.id === cfg.bat2_id)) {
+        this.tray.push({ type: 'battery', id: cfg.bat2_id });
+      }
+      if (cfg.rx_bat_id && this.state.batteries.some(b => b.id === cfg.rx_bat_id) && !this.tray.some(x => x.id === cfg.rx_bat_id)) {
+        this.tray.push({ type: 'battery', id: cfg.rx_bat_id });
+      }
+      if (cfg.tx_id && this.state.transmitters.some(t => t.id === cfg.tx_id)) {
+        this.tray.push({ type: 'transmitter', id: cfg.tx_id });
+      }
+      this.syncTraySelections();
+      if (cfg.model_id) this.selectedModelId = cfg.model_id;
+      if (cfg.bat1_id) this.selectedBat1Id = cfg.bat1_id;
+      if (cfg.bat2_id) this.selectedBat2Id = cfg.bat2_id;
+      if (cfg.rx_bat_id) this.selectedRxBatId = cfg.rx_bat_id;
+      if (cfg.tx_id) this.selectedTxId = cfg.tx_id;
+      if (cfg.flight_mins) this.flightMins = cfg.flight_mins;
+      this.scanIntent = 'flight';
+    },
+
+    async executeBatteryAction(ev) {
+      if (this.batchMismatchError()) return;
+      const bats = this.trayBatteries();
+      if (!bats.length) return;
+      const ids = bats.map(b => b.id);
+      await this.postOrQueue({
+        event_type: ev,
+        battery_ids: ids,
+        mah_replaced: ev === 'DISCHARGE' ? null : (this.chargeMahReplaced || null),
+        cell_ir_mohms: ev === 'DISCHARGE' ? '' : this.cellIrInput,
+        notes: ids.length > 1 ? 'Batch charge/storage' : ''
+      });
+      this.chargeMahReplaced = null;
+      this.cellIrInput = '';
+      const label = ids.length === 1 ? bats[0].short_code : `${ids.length} packs`;
+      this.notify(`${ev} logged for ${label}`);
+    },
+
+    async logRxChargeNow(rxId) {
+      await this.postOrQueue({ event_type: 'CHARGE', battery_ids: [rxId] });
+      this.notify('Rx pack charge logged');
+    },
+
+    async submitQuickMaintenance() {
+      const target = this.quickTargetAsset();
+      if (!target || !this.quickMaint.summary.trim()) return;
+      await fetch('/api/maintenance/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_type: target.asset_type,
+          asset_id: target.asset_id,
+          category: this.quickMaint.category,
+          summary: this.quickMaint.summary.trim()
+        })
+      });
+      this.quickMaint.summary = '';
+      await this.refreshState();
+      this.notify('Maintenance logged');
+    },
+
+    async submitQuickFault() {
+      const target = this.quickTargetAsset();
+      if (!target || !this.quickFault.summary.trim()) return;
+      await fetch('/api/maintenance/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_type: target.asset_type,
+          asset_id: target.asset_id,
+          category: 'Fault',
+          summary: this.quickFault.summary.trim()
+        })
+      });
+      this.quickFault.summary = '';
+      await this.refreshState();
+      this.notify('Fault reported');
+    },
+
+    selectedFaultyAssets() {
+      const out = [];
+      const seen = new Set();
+      const pushAsset = (type, item, label) => {
+        if (!item || !item.active_fault) return;
+        const key = `${type}_${item.id}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ type, id: item.id, label, fault: item.active_fault });
+      };
+      const m = this.trayModel() || this.state.models.find(x => x.id === this.selectedModelId);
+      if (m) pushAsset('model', m, `${m.short_code} · ${m.name}`);
+      for (const b of this.trayBatteries()) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+      for (const bid of [this.selectedBat1Id, this.selectedBat2Id, this.selectedRxBatId]) {
+        const b = this.state.batteries.find(x => x.id === bid);
+        if (b) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+      }
+      const t = this.trayTx() || this.state.transmitters.find(x => x.id === this.selectedTxId);
+      if (t) pushAsset('transmitter', t, `${t.short_code} · ${t.name}`);
+      return out;
+    },
+
+    allFaultyAssets() {
+      const out = [];
+      for (const m of this.state.models) {
+        if (m.active_fault) out.push({ type: 'model', id: m.id, label: `${m.short_code} · ${m.name}`, fault: m.active_fault });
+      }
+      for (const b of this.state.batteries) {
+        if (b.active_fault) out.push({ type: 'battery', id: b.id, label: `${b.short_code} · ${b.label}`, fault: b.active_fault });
+      }
+      for (const t of this.state.transmitters) {
+        if (t.active_fault) out.push({ type: 'transmitter', id: t.id, label: `${t.short_code} · ${t.name}`, fault: t.active_fault });
+      }
+      return out;
+    },
+
+    async clearAssetFault(assetType, assetId) {
+      const res = await fetch(`/api/assets/${assetType}/${assetId}/clear-fault`, { method: 'POST' });
+      if (!res.ok) return alert('Unable to mark fault repaired');
+      await this.refreshState();
+      this.notify('Fault marked repaired');
+    },
+
+    _matchesTerms(q, hay) {
+      const terms = (q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!terms.length) return true;
+      const text = hay.toLowerCase();
+      return terms.every(t => text.includes(t));
+    },
+
+    filteredBatteries() {
+      return this.state.batteries.filter((b) => {
+        if (this.batFilter === 'ready' && b.status !== 'READY') return false;
+        if (this.batFilter === 'needs_charge' && b.status !== 'DISCHARGED' && b.status !== 'FLOWN') return false;
+        if (this.batFilter === 'storage' && b.status !== 'STORAGE') return false;
+        if (this.batFilter === 'faults' && !b.active_fault) return false;
+        const cells = b.cell_count ? `${b.cell_count}s ${b.cell_count}s${b.parallel_count > 1 ? b.parallel_count + 'p' : ''}` : '';
+        const cap = b.capacity_mah ? `${b.capacity_mah} ${b.capacity_mah}mah` : '';
+        const hay = `${b.short_code || ''} ${b.label || ''} ${b.chemistry || ''} ${cells} ${cap} ${b.pack_role || 'flight'} ${b.status || ''} ${b.active_fault || ''}`;
+        return this._matchesTerms(this.batSearch, hay);
+      });
+    },
+
+    filteredModels() {
+      return this.state.models.filter((m) => {
+        if (this.modFilter === 'electric' && m.power_source !== 'Electric') return false;
+        if (this.modFilter === 'ic' && !['Glow', 'Petrol', 'Turbine'].includes(m.power_source)) return false;
+        if (this.modFilter === 'glider' && m.model_type !== 'Glider' && m.power_source !== 'None') return false;
+        if (this.modFilter === 'faults' && !m.active_fault) return false;
+        let cellTags = '';
+        if (m.min_cells) {
+          const hi = m.max_cells && m.max_cells >= m.min_cells ? m.max_cells : m.min_cells;
+          for (let c = m.min_cells; c <= hi; c++) cellTags += ` ${c}s`;
+        }
+        const mahTags = `${m.min_mah || ''} ${m.max_mah || ''}`;
+        const hay = `${m.short_code || ''} ${m.name || ''} ${m.model_type || ''} ${m.power_source || ''} ${cellTags} ${mahTags} ${m.active_fault || ''}`;
+        return this._matchesTerms(this.modSearch, hay);
+      });
+    },
+
+    filteredTransmitters() {
+      return this.state.transmitters.filter((t) => {
+        const hay = `${t.short_code || ''} ${t.name || ''} ${t.protocol || ''} ${t.active_fault || ''}`;
+        return this._matchesTerms(this.txSearch, hay);
+      });
+    },
+
+    filteredLocations() {
+      return this.state.locations.filter((loc) => {
+        const hay = `${loc.name || ''} ${loc.radius_meters || ''}m`;
+        return this._matchesTerms(this.siteSearch, hay);
+      });
+    },
+
+    isOver48hFullCharge(b) {
+      if (!b || b.status !== 'READY' || !b.status_updated_at) return false;
+      const chem = (b.chemistry || 'LiPo').trim().toUpperCase();
+      if (chem !== 'LIPO' && chem !== 'LIHV') return false;
+      const ts = new Date(b.status_updated_at).getTime();
+      if (Number.isNaN(ts)) return false;
+      return (Date.now() - ts) > 48 * 3600 * 1000;
+    },
+
+    fleetDischargedCount() {
+      return this.state.batteries.filter(b => b.status === 'DISCHARGED' || b.status === 'FLOWN').length;
+    },
+
+    fleetFaultCount(kind) {
+      const list = this.state[kind] || [];
+      return list.filter(x => Boolean(x.active_fault)).length;
+    },
+
+    async installPwa() {
+      if (!this.deferredInstallPrompt) return;
+      this.deferredInstallPrompt.prompt();
+      const choice = await this.deferredInstallPrompt.userChoice;
+      this.deferredInstallPrompt = null;
+      if (choice?.outcome === 'accepted') this.isStandalone = true;
+    },
+
+    async toggleScanner() {
+      if (this.scannerOpen) {
+        this.scannerOpen = false;
+        clearInterval(this.scanTimer);
+        if (this.videoStream) this.videoStream.getTracks().forEach(t => t.stop());
+        return;
+      }
+      this.scannerOpen = true;
+      const hasNative = 'BarcodeDetector' in window;
+      const hasJsQr = typeof window.jsQR === 'function';
+      if (!hasNative && !hasJsQr) {
+        this.scannerStatus = 'In-app camera QR detector unavailable in this browser — use your phone camera or dropdowns.';
+        return;
+      }
+      try {
+        this.videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('qrVideo');
+        video.srcObject = this.videoStream;
+        this.scannerStatus = 'Point camera at any B01, M01, or T01 sticker...';
+
+        const handleDecoded = (rawValue) => {
+          const m = rawValue.match(/\/([BMT]\d{2,3})$/i);
+          if (m) {
+            const code = m[1].toUpperCase();
+            const before = this.tray.length;
+            this.resolveScannedCode(code);
+            if (this.tray.length > before && navigator.vibrate) navigator.vibrate(60);
+          }
+        };
+
+        if (hasNative) {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          this.scanTimer = setInterval(async () => {
+            if (video.readyState < 2) return;
+            const codes = await detector.detect(video);
+            for (const c of codes) {
+              handleDecoded(c.rawValue);
+            }
+          }, 400);
+        } else {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          this.scanTimer = setInterval(() => {
+            if (video.readyState < 2 || !video.videoWidth) return;
+            const scale = video.videoWidth > 640 ? 640 / video.videoWidth : 1;
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+            if (code && code.data) handleDecoded(code.data);
+          }, 400);
+        }
+      } catch (e) {
+        this.scannerStatus = 'Camera permission denied — use dropdowns below.';
+      }
+    },
+
+    toggleAutoScan() {
+      this.autoScan = !this.autoScan;
+      localStorage.setItem('rc_auto_scan', this.autoScan ? '1' : '0');
+    },
+
+    async fetchWeatherPreview(loc) {
+      const name = (loc || '').trim();
+      if (!name || !this.online) {
+        this.weatherPreview = '';
+        return;
+      }
+      const cached = this.weatherCache[name];
+      if (cached && (Date.now() - cached.ts) < 20 * 60 * 1000) {
+        this.weatherPreview = cached.summary;
+        return;
+      }
+      try {
+        const res = await fetch(`/api/weather?location_name=${encodeURIComponent(name)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const summary = data.weather_summary || '';
+        this.weatherCache[name] = { ts: Date.now(), summary };
+        if (this.detectedLocation === name) this.weatherPreview = summary;
+      } catch (e) {}
+    },
+
+    detectGeofence() {
+      if (!('geolocation' in navigator) || !this.state.locations.length) return;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude: lat1, longitude: lon1 } = pos.coords;
+        for (const site of this.state.locations) {
+          const R = 6371000;
+          const dLat = (site.latitude - lat1) * Math.PI / 180;
+          const dLon = (site.longitude - lon1) * Math.PI / 180;
+          const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(site.latitude*Math.PI/180)*Math.sin(dLon/2)**2;
+          const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (dist <= site.radius_meters) {
+            this.detectedLocation = site.name;
+            this.fetchWeatherPreview(site.name);
+            break;
+          }
+        }
+      }, () => {}, { maximumAge: 300000, timeout: 4000 });
+    },
+
+    pinCurrentSite() {
+      const name = prompt('Flying site name:');
+      if (!name) return;
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        await fetch('/api/assets/locations', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, latitude: pos.coords.latitude, longitude: pos.coords.longitude, radius_meters: 400 })
+        });
+        await this.refreshState();
+        this.notify('Flying site saved');
+      });
+    },
+
+    async uploadAssetPhoto(event, targetObj) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const img = await createImageBitmap(file);
+        const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.82));
+        const fd = new FormData();
+        fd.append('file', blob, 'photo.jpg');
+        const res = await fetch('/api/upload-photo', { method: 'POST', body: fd });
+        if (res.ok) {
+          const data = await res.json();
+          targetObj.photo_path = data.photo_path;
+          this.notify('Photo attached (EXIF stripped)');
+        }
+      } finally {
+        this.clearPhotoInputs();
+      }
+    },
+
+    async saveAsset(kind, obj) {
+      const res = await fetch(`/api/assets/${kind}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(obj)
+      });
+      if (!res.ok) {
+        alert('Check QR code format (e.g. B01, M01, T01)');
+        return false;
+      }
+      await this.refreshState();
+      this.notify('Saved');
+      return true;
+    },
+
+    stickerPdfUrl() {
+      const r = this.stickerRanges;
+      const params = new URLSearchParams({
+        bat_start: r.bat_start || 1,
+        bat_end: r.bat_end || 50,
+        mod_start: r.mod_start || 1,
+        mod_end: r.mod_end || 30,
+        tx_start: r.tx_start || 1,
+        tx_end: r.tx_end || 10,
+      });
+      return `/api/stickers.pdf?${params.toString()}`;
+ },
+
+ async downloadStickerPdf() {
+   try {
+     const res = await fetch(this.stickerPdfUrl(), { credentials: 'same-origin' });
+     if (!res.ok) {
+       const err = await res.json().catch(() => ({}));
+       return this.notify(err.detail || `Sticker PDF failed (${res.status})`);
+     }
+     const blob = await res.blob();
+     const url = URL.createObjectURL(blob);
+     const a = document.createElement('a');
+     a.href = url;
+     a.download = 'rc-qr-stickers-15mm.pdf';
+     document.body.appendChild(a);
+     a.click();
+     a.remove();
+     setTimeout(() => URL.revokeObjectURL(url), 5000);
+     this.notify('Sticker PDF downloaded');
+   } catch (e) {
+     this.notify('Offline or network error downloading stickers');
+   }
+ },
+
+    nextStickerBatch() {
+      const start = Math.min(999, Number(this.stickerRanges.bat_start || 1) + 50);
+      const end = Math.min(999, start + 49);
+      this.stickerRanges.bat_start = start;
+      this.stickerRanges.bat_end = end;
+    },
+
+    async saveRule() {
+      await fetch('/api/maintenance/rules', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.newRule)
+      });
+      await this.refreshState();
+      this.notify('Maintenance alert added');
+    },
+
+    async markRuleDone(ruleId) {
+      await fetch(`/api/maintenance/rules/${ruleId}/done`, { method: 'POST' });
+      await this.refreshState();
+      this.notify('Check marked complete');
+    },
+
+    async saveMaintLog() {
+      if (!this.newMaintLog.summary) return;
+      await fetch('/api/maintenance/logs', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.newMaintLog)
+      });
+      this.newMaintLog.summary = '';
+      await this.refreshState();
+      this.notify('Service entry logged');
+    },
+
+    async createPairLink() {
+      const res = await fetch('/api/pair-device', { method: 'POST' });
+      if (res.ok) this.pairUrl = (await res.json()).pair_url;
+    },
+
+    async revokeSession(prefix) {
+      await fetch(`/api/sessions/${prefix}`, { method: 'DELETE' });
+      await this.refreshState();
+      this.notify('Device signed out');
+    },
+
+    async generateInvite() {
+      const res = await fetch('/api/invites', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: this.inviteLabel, role: this.inviteRole })
+      });
+      if (res.ok) {
+        this.generatedInvite = (await res.json()).invite_url;
+        await this.loadPendingInvites();
+      }
+    },
+
+    async loadPendingInvites() {
+      const res = await fetch('/api/invites');
+      if (res.ok) this.pendingInvites = (await res.json()).invites || [];
+    },
+
+    async reissueInvite(inv) {
+      const res = await fetch(`/api/invites/${inv.token_hash}/reissue`, { method: 'POST' });
+      if (!res.ok) return alert('Unable to reissue invite');
+      const data = await res.json();
+      this.generatedInvite = data.invite_url;
+      await this.copyText(data.invite_url, 'New invite link copied');
+      await this.loadPendingInvites();
+    },
+
+    async cancelInvite(inv) {
+      if (!confirm(`Cancel pending invite${inv.label ? ' for ' + inv.label : ''}?`)) return;
+      const res = await fetch(`/api/invites/${inv.token_hash}`, { method: 'DELETE' });
+      if (!res.ok) return alert('Unable to cancel invite');
+      await this.loadPendingInvites();
+      this.notify('Invite cancelled');
+    },
+
+    async reissueUserLink(u) {
+      const res = await fetch(`/api/admin/users/${u.id}/reissue-link`, { method: 'POST' });
+      if (!res.ok) return alert('Unable to create member link');
+      const data = await res.json();
+      this.reissuedUserLink = data.invite_url;
+      this.reissuedUserName = u.display_name;
+      await this.copyText(data.invite_url, `Login link copied for ${u.display_name}`);
+    },
+
+    async shareLink(url, title = 'RC Logger Link') {
+      if (!url) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (e) {}
+      }
+      await this.copyText(url, 'Link copied');
+    },
+
+    async loadAdminSupport() {
+      const res = await fetch('/api/admin/support');
+      if (res.ok) this.supportRequests = (await res.json()).requests || [];
+    },
+
+    async resolveSupport(req) {
+      const res = await fetch(`/api/admin/support/${req.id}/resolve`, { method: 'POST' });
+      if (!res.ok) return alert('Unable to mark resolved');
+      await this.loadAdminSupport();
+      this.notify('Support request marked resolved');
+    },
+
+    async submitSupportRequest() {
+      const msg = (this.supportForm.message || '').trim();
+      if (msg.length < 10 || msg.length > 2000) {
+        return alert('Please enter a message between 10 and 2000 characters.');
+      }
+      this.supportSubmitting = true;
+      try {
+        const res = await fetch('/api/support', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category: this.supportForm.category, message: msg })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return alert(data.detail || 'Unable to submit request');
+        this.supportForm.message = '';
+        this.notify('Request submitted — thank you');
+      } finally {
+        this.supportSubmitting = false;
+      }
+    },
+
+    formatAge(iso) {
+      if (!iso) return '';
+      const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    },
+
+    async loadAnalytics() {
+      try {
+        const res = await fetch('/api/analytics');
+        if (res.ok) this.analytics = await res.json();
+      } catch (e) {}
+    },
+
+    filteredLogs() {
+      const ev = (this.logFilterEvent || 'ALL').toUpperCase();
+      const q = (this.logFilterAsset || '').trim().toLowerCase();
+      return (this.state.logs || [])
+        .filter((l) => {
+          if (ev !== 'ALL' && (l.event_type || '').toUpperCase() !== ev) return false;
+          if (q) {
+            const hay = `${l.model_name || ''} ${l.bat_code || ''} ${l.notes || ''} ${l.location_name || ''} ${l.weather_summary || ''} ${l.override_note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .slice(0, 50);
+    },
+
+    svgSparkline(values, strokeColor = '#38bdf8') {
+      if (!Array.isArray(values) || values.length < 2) return '';
+      const nums = values.map(Number).filter(v => Number.isFinite(v));
+      if (nums.length < 2) return '';
+      const w = 96;
+      const h = 24;
+      const pad = 3;
+      const min = Math.min(...nums);
+      const max = Math.max(...nums);
+      const span = max - min || 1;
+      const pts = nums.map((v, i) => {
+        const x = pad + (i / (nums.length - 1)) * (w - pad * 2);
+        const y = pad + (1 - (v - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const lastPt = pts[pts.length - 1].split(',');
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;overflow:visible" aria-hidden="true"><polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" /><circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.4" fill="${strokeColor}" /></svg>`;
+    },
+
+    async loadAdminUsers() {
+      const res = await fetch('/api/admin/users');
+      if (res.ok) this.adminUsers = (await res.json()).users;
+      await this.loadPendingInvites();
+      await this.loadAdminSupport();
+    },
+
+    async toggleUserRole(u) {
+      const nextRole = u.role === 'admin' ? 'member' : 'admin';
+      if (!confirm(`Change ${u.display_name} to ${nextRole.toUpperCase()}?`)) return;
+      const res = await fetch(`/api/admin/users/${u.id}/role`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: nextRole })
+      });
+      if (!res.ok) return alert((await res.json()).detail || 'Unable to update role');
+      await this.loadAdminUsers();
+      this.notify(`Updated ${u.display_name} to ${nextRole}`);
+    },
+
+    async revokeUserSessions(u) {
+      if (!confirm(`Sign out all devices for ${u.display_name}?`)) return;
+      const res = await fetch(`/api/admin/users/${u.id}/sessions/revoke-all`, { method: 'POST' });
+      if (res.ok) {
+        await this.loadAdminUsers();
+        this.notify(`Signed out devices for ${u.display_name}`);
+      }
+    },
+
+    async adminDeleteUser(u) {
+      if (!confirm(`Permanently remove ${u.display_name} and delete all their models, batteries, logs, and photos?`)) return;
+      const res = await fetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+      if (!res.ok) return alert((await res.json()).detail || 'Unable to remove member');
+      await this.loadAdminUsers();
+      this.notify(`Removed ${u.display_name}`);
+    },
+
+    async importMyBackup(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/import/json', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Backup import failed');
+      await this.refreshState();
+      const s = data.summary;
+      const renameMsg = s.code_renames.length ? ` (Renamed codes: ${s.code_renames.join(', ')})` : '';
+      this.notify(`Restored ${s.models} models, ${s.batteries} packs, ${s.logs} logs${renameMsg}`);
+    },
+
+    async adminImportForUser(event, u) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/admin/users/${u.id}/import`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Backup import failed');
+      await this.loadAdminUsers();
+      const s = data.summary;
+      this.notify(`Restored ${s.models} models, ${s.batteries} packs & ${s.logs} logs into ${u.display_name}`);
+    },
+
+    async deleteAccount() {
+      if (!confirm('Permanently delete your account, flight logs, assets, and photos? This cannot be undone.')) return;
+      await fetch('/api/account', { method: 'DELETE' });
+      localStorage.clear();
+      window.location.href = '/';
+    }
+  };
+}

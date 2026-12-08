@@ -1,0 +1,198 @@
+<!-- Sub-tab pill navigation -->
+<div class="sub-tab-bar">
+  <button :class="accountSubTab === 'logs' && 'active'" @click="accountSubTab = 'logs'">📋 Activity Logs</button>
+  <button :class="accountSubTab === 'account' && 'active'" @click="accountSubTab = 'account'">📱 My Account &amp; Devices</button>
+  <button :class="accountSubTab === 'privacy' && 'active'" @click="accountSubTab = 'privacy'">🔒 Export &amp; Privacy</button>
+</div>
+
+<!-- ── Activity Logs ──────────────────────────────────── -->
+<article x-show="accountSubTab === 'logs' && analytics && analytics.logbook" x-cloak>
+  <div class="flex-between" style="margin-bottom:.45rem">
+    <strong>Pilot Logbook Summary</strong>
+    <small style="color:var(--pico-muted-color)" x-text="`${analytics?.logbook?.total_flights || 0} flights · ${analytics?.logbook?.total_hours || 0} hrs`"></small>
+  </div>
+  <div class="grid" style="gap:.5rem;margin-bottom:.5rem">
+    <div style="padding:.45rem .6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <small style="color:var(--pico-muted-color)">Last 30 Days</small><br>
+      <strong x-text="`${analytics?.logbook?.flights_30d || 0} flights`"></strong>
+      <small x-text="`(${analytics?.logbook?.minutes_30d || 0}m)`"></small>
+    </div>
+    <div style="padding:.45rem .6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <small style="color:var(--pico-muted-color)">Last 90 Days</small><br>
+      <strong x-text="`${analytics?.logbook?.flights_90d || 0} flights`"></strong>
+      <small x-text="`(${analytics?.logbook?.minutes_90d || 0}m)`"></small>
+    </div>
+  </div>
+  <div x-show="analytics?.logbook?.by_model_type?.length" style="display:flex;flex-wrap:wrap;gap:.25rem">
+    <template x-for="mt in (analytics?.logbook?.by_model_type || [])" :key="mt.model_type">
+      <span class="pill" style="font-size:.75rem" x-text="`${mt.model_type}: ${mt.flights} (${(mt.minutes / 60).toFixed(1)}h)`"></span>
+    </template>
+  </div>
+</article>
+
+<article x-show="accountSubTab === 'logs' && analytics" x-cloak>
+  <div class="flex-between">
+    <strong>Bench Insights (Battery Trends &amp; Model Timers)</strong>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="showBenchInsights = !showBenchInsights" x-text="showBenchInsights ? 'Hide' : 'Show'"></button>
+  </div>
+  <div x-show="showBenchInsights" x-cloak style="margin-top:.65rem">
+    <small style="color:var(--pico-muted-color)"><strong>Battery Health Trends (Last 10 Readings)</strong></small>
+    <template x-for="b in (analytics?.batteries || []).filter(x => x.ir_series.length || x.cap_pct_series.length || x.avg_mah_per_min)" :key="'bi_' + b.id">
+      <div style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color)">
+        <div class="flex-between">
+          <small><strong x-text="`${b.short_code} — ${b.label}`"></strong> <span x-text="`(${b.cycle_count} cyc)`"></span></small>
+          <small x-show="b.avg_mah_per_min" x-text="`${b.avg_mah_per_min} mAh/min`"></small>
+        </div>
+        <div class="flex-between" style="margin-top:.25rem;flex-wrap:wrap;gap:.5rem">
+          <div x-show="b.ir_series.length">
+            <small style="color:var(--pico-muted-color)">Cell IR:</small>
+            <span x-html="svgSparkline(b.ir_series, '#f59e0b')"></span>
+            <small x-text="`${b.ir_series[b.ir_series.length - 1]} mΩ`"></small>
+          </div>
+          <div x-show="b.cap_pct_series.length">
+            <small style="color:var(--pico-muted-color)">Cap %:</small>
+            <span x-html="svgSparkline(b.cap_pct_series, '#38bdf8')"></span>
+            <small x-text="`${b.cap_pct_series[b.cap_pct_series.length - 1]}%`"></small>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div style="margin-top:.75rem">
+      <small style="color:var(--pico-muted-color)"><strong>Model Burn Rate, 80% Safe Timer &amp; Wind Envelope</strong></small>
+      <template x-for="m in (analytics?.models || []).filter(x => x.avg_mah_per_min || x.max_wind_mph !== null)" :key="'mi_' + m.id">
+        <div style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="flex-between">
+            <small><strong x-text="`${m.short_code} — ${m.name}`"></strong></small>
+            <span class="pill" style="font-size:.72rem;background:#065f46" x-show="m.recommended_timer_mins" x-text="`80% Timer: ${m.recommended_timer_mins} min`"></span>
+          </div>
+          <small style="color:var(--pico-muted-color)" x-text="[
+            m.avg_mah_per_min ? `Burn: ${m.avg_mah_per_min} mAh/min` : '',
+            m.max_wind_mph !== null ? `Max Wind: ${m.max_wind_mph} mph${m.max_gust_mph !== null ? ' (G' + m.max_gust_mph + ')' : ''}` : ''
+          ].filter(Boolean).join(' · ')"></small>
+        </div>
+      </template>
+    </div>
+  </div>
+</article>
+
+<article x-show="accountSubTab === 'logs'" x-cloak>
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong>Recent Activity</strong>
+    <small style="color:var(--pico-muted-color)" x-text="`${filteredLogs().length} shown`"></small>
+  </div>
+  <div class="grid" style="gap:.45rem;margin-bottom:.6rem">
+    <select x-model="logFilterEvent" style="margin:0">
+      <option value="ALL">All Events</option>
+      <option value="FLIGHT">FLIGHT</option>
+      <option value="CHARGE">CHARGE</option>
+      <option value="STORAGE">STORAGE</option>
+      <option value="MAINTENANCE">MAINTENANCE</option>
+      <option value="FAULT">FAULT</option>
+    </select>
+    <input type="search" x-model="logFilterAsset" placeholder="Search model, pack, site, notes..." style="margin:0" />
+  </div>
+  <p x-show="filteredLogs().length === 0" style="margin:.4rem 0"><small>No matching log entries.</small></p>
+  <template x-for="l in filteredLogs()" :key="l.id">
+    <div style="padding:.45rem 0;border-bottom:1px solid var(--pico-muted-border-color)">
+      <strong x-text="l.event_type"></strong> ·
+      <span x-text="l.bat_code || ''"></span>
+      <span x-text="l.model_name ? '→ ' + l.model_name : ''"></span>
+      <span x-text="l.flight_mins ? `(${l.flight_mins}m)` : ''"></span>
+      <span x-show="l.end_voltage" x-text="`· ${l.end_voltage}V (${l.per_cell_voltage}V/c)`"></span>
+      <span x-show="l.mah_used" x-text="`· ${l.mah_used}mAh (${l.capacity_pct}%)`"></span>
+      <span x-show="l.mah_replaced" x-text="`· +${l.mah_replaced}mAh (${l.capacity_pct}%)`"></span><br>
+      <small x-text="`${new Date(l.timestamp).toLocaleString()} ${l.location_name ? '· ' + l.location_name : ''} ${l.weather_summary ? '· ' + l.weather_summary : ''} ${l.override_note ? '· [' + l.override_note + ']' : ''}`"></small>
+      <div x-show="l.notes"><small style="color:var(--pico-muted-color)" x-text="l.notes"></small></div>
+    </div>
+  </template>
+</article>
+
+<!-- ── My Account & Devices ──────────────────────────── -->
+<article x-show="accountSubTab === 'account' && !isStandalone && (deferredInstallPrompt || isIos)" x-cloak>
+  <strong>Install RC Logger App</strong>
+  <div x-show="deferredInstallPrompt" style="margin-top:.4rem">
+    <p><small>Install on your device for instant field-line launch and offline support.</small></p>
+    <button type="button" class="btn-green" @click="installPwa()">Install App</button>
+  </div>
+  <div x-show="!deferredInstallPrompt && isIos" style="margin-top:.4rem">
+    <p style="margin:0"><small><strong>1. Tap Share (<code>□↑</code>)</strong> &rarr; <strong>2. Tap Add to Home Screen</strong></small></p>
+  </div>
+</article>
+
+<article x-show="accountSubTab === 'account'" x-cloak>
+  <strong>Field Alerts &amp; Notifications</strong>
+  <p><small>Receive instant Android notifications when an Rx/Tx battery hits its flight limit or a model maintenance check falls due.</small></p>
+  <button class="outline" @click="enableNotifications()" x-text="notifStatus"></button>
+</article>
+
+<article x-show="accountSubTab === 'account'" x-cloak>
+  <strong>Paired Devices</strong>
+  <p><small>Pair your home PC or workshop tablet to this account using a 5-minute single-use link.</small></p>
+  <button class="outline" @click="createPairLink()">Generate 5-Minute Device Pairing Link</button>
+  <div x-show="pairUrl" class="flex-between" style="gap:.5rem;margin-top:.5rem;align-items:center">
+    <code x-text="pairUrl" style="word-break:break-all;flex:1"></code>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem;white-space:nowrap" @click="copyText(pairUrl, 'Pairing link copied')">Copy</button>
+  </div>
+
+  <template x-for="s in state.sessions" :key="s.prefix">
+    <div class="flex-between" style="padding:.4rem 0;border-top:1px solid var(--pico-muted-border-color)">
+      <small x-text="(s.is_current ? 'This Device · ' : '') + s.device_label"></small>
+      <button class="outline" style="width:auto;margin:0;padding:.2rem .5rem" x-show="!s.is_current" @click="revokeSession(s.prefix)">Revoke</button>
+    </div>
+  </template>
+</article>
+
+<article x-show="accountSubTab === 'account'" x-cloak>
+  <strong>Printable QR Sticker Sheet</strong>
+  <p><small>Generate an A4 PDF of 15 mm QR code stickers for your models, batteries, and transmitters (1–999).</small></p>
+  <div class="grid">
+    <label>Bat Start <input type="number" min="1" max="999" x-model.number="stickerRanges.bat_start" /></label>
+    <label>Bat End <input type="number" min="1" max="999" x-model.number="stickerRanges.bat_end" /></label>
+  </div>
+  <div class="grid">
+    <label>Model Start <input type="number" min="1" max="999" x-model.number="stickerRanges.mod_start" /></label>
+    <label>Model End <input type="number" min="1" max="999" x-model.number="stickerRanges.mod_end" /></label>
+  </div>
+  <div class="grid">
+    <label>TX Start <input type="number" min="1" max="999" x-model.number="stickerRanges.tx_start" /></label>
+    <label>TX End <input type="number" min="1" max="999" x-model.number="stickerRanges.tx_end" /></label>
+  </div>
+  <div class="grid" style="margin-bottom:.5rem">
+    <button type="button" class="outline" style="margin:0" @click="nextStickerBatch()">+50 Next Batch</button>
+    <button type="button" style="margin:0" @click="downloadStickerPdf()">Download Sticker PDF</button>
+  </div>
+</article>
+
+<!-- ── Export & Privacy ──────────────────────────────── -->
+<article x-show="accountSubTab === 'privacy'" x-cloak>
+  <strong>Data &amp; Privacy (UK GDPR)</strong>
+  <p><small><a href="/about">About, Credits &amp; Privacy Notice</a> · Export your logbook or restore a previously downloaded <code>rc-account-export.json</code> backup.</small></p>
+  <div class="grid">
+    <a href="/api/export/csv" role="button" class="outline">Export CSV</a>
+    <a href="/api/export/json" role="button" class="outline">Export JSON</a>
+  </div>
+  <div class="grid" style="margin-top:.5rem">
+    <label role="button" class="outline" style="margin:0;text-align:center;cursor:pointer">
+      Restore Old JSON Backup
+      <input type="file" accept=".json,application/json" style="display:none" @change="importMyBackup($event)" />
+    </label>
+    <button class="outline" style="border-color:#dc2626;color:#dc2626;margin:0" @click="deleteAccount()">Delete Account</button>
+  </div>
+</article>
+
+<article x-show="accountSubTab === 'privacy'" x-cloak>
+  <strong>Privacy, Support &amp; Feedback</strong>
+  <p><small>Send a data/privacy request, complaint, or bug report directly to Club App Administrators (max 3 per hour).</small></p>
+  <label>Category
+    <select x-model="supportForm.category">
+      <option value="Privacy / Data Request">Privacy / Data Request</option>
+      <option value="Complaint">Complaint</option>
+      <option value="Feedback / Bug">Feedback / Bug</option>
+    </select>
+  </label>
+  <label>Message <small>(10–2000 characters)</small>
+    <textarea rows="3" x-model="supportForm.message" minlength="10" maxlength="2000" placeholder="Describe your request, feedback, or issue..."></textarea>
+  </label>
+  <button type="button" :disabled="supportSubmitting" @click="submitSupportRequest()" x-text="supportSubmitting ? 'Sending...' : 'Submit Request'"></button>
+</article>

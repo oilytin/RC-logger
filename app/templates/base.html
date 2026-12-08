@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>{{ club_name }} — RC Logger</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="/static/theme.css" />
+  <style>[x-cloak] { display: none !important; }</style>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+  <script src="/static/jsQR.js"></script>
+  <script src="/static/app.js"></script>
+</head>
+<body x-data="rcApp()">
+
+  <header class="container top-bar">
+    <div class="club-brand">
+      <img src="/static/logo.png" alt="Club Logo" class="club-logo" onerror="this.style.display='none'" />
+      <strong>{{ club_name }}</strong>
+    </div>
+    <div>
+      <span class="pill" x-show="!online" x-cloak x-text="'Offline (' + offlineQueue.length + ')'"></span>
+      <button class="outline" style="padding:.25rem .6rem;font-size:.8rem" x-show="offlineQueue.length > 0 && online" x-cloak @click="flushQueue()" x-text="'Sync (' + offlineQueue.length + ')'"></button>
+      <small x-text="state.user?.display_name || ''"></small>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="toast-box" x-show="toast" x-cloak x-text="toast"></article>
+
+    <template x-for="(al, idx) in activeAlerts" :key="idx">
+      <article class="alert-due flex-between">
+        <strong x-text="al"></strong>
+        <button class="outline" style="width:auto;margin:0;padding:.2rem .55rem" @click="activeAlerts.splice(idx, 1)">Dismiss</button>
+      </article>
+    </template>
+
+    <article x-show="joinToken" x-cloak>
+      <h3>Join {{ club_name }}</h3>
+      <div class="alert-due" x-show="isInAppBrowser" style="margin-bottom:.75rem">
+        <strong>In-App Browser Detected</strong><br>
+        <small>Copy this link and open it in <strong>Chrome</strong> or <strong>Safari</strong> before tapping <strong>Activate Device</strong> so your login session is saved properly.</small>
+        <div style="margin-top:.5rem">
+          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .75rem;font-size:.85rem" @click="copyText(window.location.href, 'Join link copied')">Copy Join Link</button>
+        </div>
+      </div>
+      <p>No email or password required. Enter your name or callsign to pair this device.</p>
+      <input type="text" x-model="joinName" placeholder="e.g. Tony O." maxlength="50" />
+      <button class="hero-btn btn-green" @click="submitJoin()">Activate Device</button>
+      <small><a href="/about">About &amp; Privacy Notice</a></small>
+    </article>
+
+    <article x-show="!joinToken && needsAuth" x-cloak>
+      <h3>Club Member Access Required</h3>
+      <p>Ask your club administrator for a one-time invite link, or open a 5-minute device pairing link from an existing device.</p>
+      <small><a href="/about">About &amp; Privacy Notice</a></small>
+    </article>
+
+    <div x-show="!joinToken && !needsAuth" x-cloak>
+      <article x-show="!isStandalone && !installDismissed && (deferredInstallPrompt || isIos)" x-cloak style="margin-bottom:.75rem">
+        <div class="flex-between">
+          <strong>Install RC Logger App</strong>
+          <button type="button" class="outline" style="width:auto;margin:0;padding:.2rem .55rem;font-size:.8rem" @click="installDismissed = true">Dismiss</button>
+        </div>
+        <div x-show="deferredInstallPrompt" style="margin-top:.45rem">
+          <p style="margin-bottom:.5rem"><small>Install for faster field-line launch, offline queuing, and full-screen scanning.</small></p>
+          <button type="button" class="btn-green" style="width:auto;margin:0;padding:.4rem .85rem" @click="installPwa()">Install App</button>
+        </div>
+        <div x-show="!deferredInstallPrompt && isIos" style="margin-top:.45rem">
+          <small><strong>1. Tap Share (<code>□↑</code>)</strong> &rarr; <strong>2. Tap Add to Home Screen</strong></small>
+        </div>
+      </article>
+      <div x-show="tab === 'scan'" x-cloak>{% include "_scan.html" %}</div>
+      <div x-show="tab === 'fleet'" x-cloak>{% include "_fleet.html" %}</div>
+      <div x-show="tab === 'maint'" x-cloak>{% include "_maint.html" %}</div>
+      <div x-show="tab === 'account'" x-cloak>{% include "_account.html" %}</div>
+      <div x-show="tab === 'admin' && state.user?.role === 'admin'" x-cloak>{% include "_admin.html" %}</div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav" x-show="!joinToken && !needsAuth" x-cloak>
+    <button :class="tab === 'scan' && 'active'" @click="tab = 'scan'">Scan &amp; Log</button>
+    <button :class="tab === 'fleet' && 'active'" @click="tab = 'fleet'">Fleet</button>
+    <button :class="tab === 'maint' && 'active'" @click="tab = 'maint'">Maintenance</button>
+    <button :class="tab === 'account' && 'active'" @click="tab = 'account'">Logs &amp; Account</button>
+    <button x-show="state.user?.role === 'admin'" x-cloak :class="tab === 'admin' && 'active'" @click="tab = 'admin'">⚙ Admin</button>
+  </nav>
+
+</body>
+</html>
