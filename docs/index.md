@@ -24,7 +24,7 @@ There is nothing to download from the App Store or Google Play—you install the
 
 Once installed, the bottom navigation bar switches between the four main screens:
 
-* **Scan & Log (Field Workbench):** Your primary screen at the flying field. Shows your detected flying site and live weather at the top, lets you scan QR stickers (`M01`, `B01`, `T01`) or pick gear from dropdowns, and logs flights, charges, storage cycles, or landing battery checks in one tap.
+* **Scan & Log (Field Workbench):** Your primary screen at the flying field. Lets you scan QR stickers (`M01`, `B01`, `T01`) or pick gear from dropdowns, automatically fills in your detected flying site and live weather once you begin logging a flight, and records flights, charges, storage cycles, or landing battery checks in one tap.
 * **Fleet (Gear & Maintenance):** Your digital hangar and battery rack. Add or edit models, flight packs, receiver batteries, and transmitters, check which packs are **READY**, **FLOWN**, or **STORAGE**, and set flight-count or calendar maintenance reminders.
 * **Insights / Bench (Logs & Battery Health):** Your flight logbook and workshop diagnostics. Review past flights and weather conditions, filter history by aircraft or battery, and inspect internal resistance (IR) and capacity trend charts to spot aging packs early.
 * **Account / Settings (Sites, QR Labels & Backups):** Manage your saved flying sites and geofences, generate printable 15 mm QR sticker sheets for your gear, and export backups of your logbook.
