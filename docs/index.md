@@ -45,7 +45,7 @@ Start by labelling your gear so every item has a physical ID sticker before you 
 4. **Add Your Batteries:**
    Add your flight packs (`B01`, `B02`, etc.)—and any receiver (Rx) packs for IC/glow models—matching the sticker on each pack, along with chemistry (*LiPo*, *LiHV*, *LiFe*, *Li-Ion*, or *NiMH*), cell count, capacity (mAh), and current cycle count if already used.
 5. **Tag Your Flying Sites:**
-   Open **Account / Settings → Sites** while at the field (or enter the site's coordinates) to save your regular flying fields and indoor halls along with a geofence radius (e.g., `300–500 m`). Whenever you open the app inside that radius, your site and live weather fill in automatically.
+   Open **Account / Settings → Sites** while at the field to tag and save your regular flying fields and indoor halls. Whenever you open the app at a saved site, your location and live weather fill in automatically.
 6. **Log Your First Flight:**
    Head back to **Scan & Log**, scan or pick your model and battery, confirm the flight minutes, and tap **Log Flight**—your battery status flips from **READY** to **FLOWN**, and your model's flight total updates immediately.
 
