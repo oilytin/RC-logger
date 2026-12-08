@@ -10,12 +10,12 @@ There is nothing to download from the App Store or Google Play—you install the
 
 ### Android (Google Chrome)
 1. **Open the link in Chrome:** Tap your club's `https://...` link so it opens in **Google Chrome** (if it opens inside WhatsApp or Gmail, tap `⋮` → **Open in Chrome**).
-2. **Sign in or pair your phone:** Enter your pilot name or scan the QR pairing code shown on your computer or admin screen.
+2. **Sign in:** Enter your pilot name or sign-in details to open your hangar and logbook.
 3. **Install to Home Screen:** Tap the **three dots (`⋮`)** in the top-right corner of Chrome, tap **Add to Home screen** (or **Install app**), and tap **Install**.
 
 ### iPhone & iPad (Safari)
 1. **Open the link in Safari:** Apple only supports Home Screen web app installation from **Safari** (not Chrome on iOS). Open **Safari** and go to your club's `https://...` address.
-2. **Sign in or pair your device:** Complete the quick sign-in or scan your device pairing QR code.
+2. **Sign in:** Enter your pilot name or sign-in details to open your hangar and logbook.
 3. **Add to Home Screen:** Tap the **Share** icon at the bottom of Safari (the square with an arrow pointing up), scroll down, tap **Add to Home Screen**, and tap **Add**.
 
 ---
@@ -27,7 +27,7 @@ Once installed, the bottom navigation bar switches between the four main screens
 * **Scan & Log (Field Workbench):** Your primary screen at the flying field. Shows your detected flying site and live weather at the top, lets you scan QR stickers (`M01`, `B01`, `T01`) or pick gear from dropdowns, and logs flights, charges, storage cycles, or landing battery checks in one tap.
 * **Fleet (Gear & Maintenance):** Your digital hangar and battery rack. Add or edit models, flight packs, receiver batteries, and transmitters, check which packs are **READY**, **FLOWN**, or **STORAGE**, and set flight-count or calendar maintenance reminders.
 * **Insights / Bench (Logs & Battery Health):** Your flight logbook and workshop diagnostics. Review past flights and weather conditions, filter history by aircraft or battery, and inspect internal resistance (IR) and capacity trend charts to spot aging packs early.
-* **Account / Settings (Sites, QR Labels & Pairing):** Manage your saved flying sites and geofences, generate printable 15 mm QR sticker sheets, pair another phone or tablet via QR code, and export backups of your logbook.
+* **Account / Settings (Sites, QR Labels & Backups):** Manage your saved flying sites and geofences, generate printable 15 mm QR sticker sheets for your gear, and export backups of your logbook.
 
 ---
 
