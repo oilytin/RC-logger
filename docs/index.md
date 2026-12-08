@@ -35,7 +35,7 @@ There is nothing to download from the App Store or Google Play—you install the
 ## What to Expect at the Field
 
 * **Camera Permission (QR Scanning):** The first time you tap **Scan QR**, your phone will ask for camera access. Tap **Allow** so you can scan the small QR stickers on your models, batteries, and transmitters.
-* **Location Permission (Automatic Field & Weather):** When prompted for location access, tap **Allow**. The app checks if you are at a registered flying site and automatically attaches live wind speed, gusts, direction, and temperature to your flight logs. (Your GPS coordinates are only used to match the flying field and are not stored.)
+* **Location Permission (Automatic Field & Weather):** When prompted for location access, tap **Allow**. The app checks if you are at any flying site you have tagged in your account (or a shared club site) and automatically attaches live wind speed, gusts, direction, and temperature to your flight logs. (Your GPS coordinates are only used to match your saved sites and are not stored.)
 * **Logging a Flight:** Pick or scan your model and battery, confirm the flight duration, and tap **Log Flight**. Your battery status updates automatically from **READY** to **FLOWN**.
 * **Post-Flight Battery Check:** After landing, you can optionally enter your pack's resting voltage or per-cell internal resistance (IR) to see remaining battery percentage and track pack health over time.
 * **Works With Patchy Signal:** If mobile reception drops out at the field, the app stays loaded and ready on your phone.
