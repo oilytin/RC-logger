@@ -6,8 +6,23 @@
 - **Persistent Data:** `./data` is bind-mounted to `/data` inside the container, holding `/data/rc_logger.db` (SQLite in WAL mode) and `/data/photos/` (EXIF-stripped JPEGs).
 
 ## Tech Stack
-- **Backend:** Python 3.12, FastAPI (`app/main.py`), SQLite (`sqlite3` with `PRAGMA foreign_keys = ON` and `WAL` mode), Pydantic v2, `segno` (QR generation), `reportlab` (A4 15 mm QR sticker PDFs), `Pillow` (PWA icon generation).
+- **Backend:** Python 3.12, FastAPI (`app/main.py` + modular routers/services), SQLite (`sqlite3` with `PRAGMA foreign_keys = ON` and `WAL` mode), Pydantic v2, `segno` (QR generation), `reportlab` (A4 15 mm QR sticker PDFs), `Pillow` (PWA icon generation).
 - **Frontend:** Server-rendered Jinja2 templates (`app/templates/`), Pico.css v2, Alpine.js v3.17 (`app/static/app.js`), custom CSS (`app/static/theme.css`), and Service Worker (`app/static/sw.js`). No Node/npm build step.
+
+## Module Map
+- `app/main.py`: FastAPI app creation, `/static` mount, startup `init_db()` hook, and router registration (`pages.router` included last so `/{code}` never shadows API routes).
+- `app/config.py`: Environment settings, data/photo/DB/static/template paths, `CODE_RE`, and `MAX_IMPORT_BYTES`.
+- `app/db.py`: SQLite connection context manager (`get_db`), idempotent `add_col` migrations, `init_db`, `now_iso`, and `hash_token`.
+- `app/auth.py`: Cookie/session helpers (`set_session_cookie`, `get_current_user`) and role guards (`require_admin`, `require_instructor`).
+- `app/schemas.py`: All Pydantic v2 request payloads and strict JSON backup restoration schemas.
+- `app/services/weather.py`: Open-Meteo weather lookup and caching (`fetch_site_weather`, `_deg_to_compass`).
+- `app/services/backup.py`: Short-code allocation, safe JSON backup restoration (`restore_backup_for_user`), and account/photo erasure (`erase_user_and_photos`).
+- `app/routers/auth_invites.py`: Invite redemption, device pairing, session revocation, and admin invite management (`/api/join/*`, `/api/pair*`, `/api/sessions/*`, `/api/invites*`).
+- `app/routers/admin.py`: Admin user management, support tickets, and JSON backup import endpoints (`/api/admin/*`, `/api/support*`, `/api/import/json`).
+- `app/routers/flights.py`: Weather preview, full app state, pilot/club analytics, flight/charge logging, and telemetry updates (`/api/weather`, `/api/state`, `/api/analytics`, `/api/log`, `/api/logs/*`).
+- `app/routers/fleet.py`: Models, batteries, transmitters, flying sites, maintenance rules/logs, fault clearing, and QR sticker sheet PDF generation (`/api/assets/*`, `/api/maintenance/*`, `/api/stickers.pdf`, plus `compute_due_rules` and `_parse_id_list`).
+- `app/routers/media_export.py`: Photo upload/serving, CSV/JSON exports, and self-service account deletion (`/api/upload-photo`, `/photos/*`, `/api/export/*`, `/api/account`).
+- `app/routers/pages.py`: Static/PWA routes, HTML pages, and QR short-code deep links (`/about`, `/privacy`, `/icon-*.png`, `/manifest.json`, `/sw.js`, `/`, `/join/{token}`, `/pair/{token}`, `/{code}`).
 
 ## Core Architecture & Design Decisions
 1. **Pits-First "Scan & Log Workbench" (`tab === 'scan'`):**
