@@ -36,6 +36,7 @@ function defaultState() {
   return {
     club_name: '',
     user: null,
+    instructors: [],
     sessions: [],
     models: [],
     batteries: [],
@@ -58,6 +59,7 @@ function readStorageJson(key, fallback) {
 
 function rcApp() {
   return {
+    ...(window.trainingMixin ? window.trainingMixin() : {}),
     tab: 'scan',
     online: navigator.onLine,
     needsAuth: false,
@@ -92,8 +94,9 @@ function rcApp() {
     weatherCache: {},
     stickerRanges: { bat_start: 1, bat_end: 50, mod_start: 1, mod_end: 30, tx_start: 1, tx_end: 10 },
 
-    telemetryVoltage: null,
-    telemetryMahUsed: null,
+    telemetryVoltage: '',
+    telemetryFinalSocPct: '',
+    telemetryMahUsed: '',
     flightCellIr: '',
     lastFlightConfig: readStorageJson('rc_last_flight', null),
 
@@ -103,6 +106,15 @@ function rcApp() {
     scanTimer: null,
 
     showAddBattery: false, showAddModel: false, showAddTx: false, showAddRule: false,
+    showRetired: false,
+    showAddSite: false,
+    locForm: { name: '', radius_meters: 400, latitude: '', longitude: '', is_club_asset: false },
+    showEditSite: false,
+    editSite: { id: '', name: '', radius_m: 400, lat: 0, lon: 0, is_club_asset: false },
+    gpsUpdating: false,
+    showClearLogsConfirm: false,
+    clearLogsConfirmText: '',
+    clearLogsBusy: false,
     fleetSections: { batteries: true, models: true, transmitters: true, sites: true },
     batSearch: '',
     batFilter: 'all',
@@ -112,7 +124,7 @@ function rcApp() {
     modFilter: 'all',
     newBat: {},
     newMod: {},
-    newTx: { short_code: '', name: '', protocol: 'ELRS' },
+    newTx: { short_code: '', name: '', protocol: 'ELRS', is_club_asset: false, notes: '' },
     newRule: { asset_type: 'model', asset_id: '', title: '', interval_flights: 25 },
     newMaintLog: { asset_type: 'model', asset_id: '', category: 'Airframe', summary: '' },
     inviteLabel: '',
@@ -148,8 +160,15 @@ function rcApp() {
           this.tab = 'scan';
           return;
         }
+        if (val === 'training' && !(this.isStaffRole() || this.state.user?.in_training)) {
+          this.tab = 'scan';
+          return;
+        }
         if ((val === 'account' || val === 'admin') && this.online) {
           this.loadAnalytics();
+        }
+        if (val === 'training' && this.online) {
+          this.loadTrainingOverview();
         }
       });
       this.$watch('detectedLocation', (val) => {
@@ -206,16 +225,16 @@ function rcApp() {
     },
 
     resetBatForm() {
-      this.newBat = { id: null, short_code: '', label: '', chemistry: 'LiPo', cell_count: 3, parallel_count: 1, capacity_mah: 2200, charge_c: 1, discharge_c: 45, weight_g: null, pack_role: 'flight', max_flights_per_charge: 1, flights_since_charge: 0, status: 'READY', cycle_count: 0, photo_path: null };
+      this.newBat = { id: null, short_code: '', label: '', chemistry: 'LiPo', cell_count: 3, parallel_count: 1, capacity_mah: 2200, charge_c: 1, discharge_c: 45, weight_g: null, pack_role: 'flight', max_flights_per_charge: 1, flights_since_charge: 0, status: 'READY', cycle_count: 0, is_club_asset: false, photo_path: null, notes: '' };
       this.clearPhotoInputs();
     },
-    editBattery(b) { this.newBat = { ...b }; this.clearPhotoInputs(); this.showAddBattery = true; },
+    editBattery(b) { this.newBat = { ...b, is_club_asset: Boolean(b.is_club_asset), notes: b.notes || '' }; this.clearPhotoInputs(); this.showAddBattery = true; },
 
     resetModForm() {
-      this.newMod = { id: null, short_code: '', name: '', model_type: 'Sport', power_source: 'Electric', min_cells: null, max_cells: null, packs_per_flight: 1, min_mah: null, max_mah: null, rx_battery_id: '', preferred_battery_ids: [], default_transmitter_id: '', default_flight_mins: 7, weight_kg: null, official_id: '', total_flights: 0, total_air_mins: 0, photo_path: null };
+      this.newMod = { id: null, short_code: '', name: '', model_type: 'Sport', power_source: 'Electric', min_cells: null, max_cells: null, packs_per_flight: 1, min_mah: null, max_mah: null, rx_battery_id: '', preferred_battery_ids: [], default_transmitter_id: '', default_flight_mins: 7, weight_kg: null, official_id: '', total_flights: 0, total_air_mins: 0, is_club_asset: false, photo_path: null, notes: '' };
       this.clearPhotoInputs();
     },
-    editModel(m) { this.newMod = { ...m }; this.clearPhotoInputs(); this.showAddModel = true; },
+    editModel(m) { this.newMod = { ...m, is_club_asset: Boolean(m.is_club_asset), notes: m.notes || '' }; this.clearPhotoInputs(); this.showAddModel = true; },
 
     notify(msg) {
       this.toast = msg;
@@ -280,29 +299,70 @@ function rcApp() {
           try {
             localStorage.setItem('rc_cached_state', JSON.stringify(this.state));
           } catch (e) { /* Ignore storage quota errors */ }
-          if (this.state.models.length && !this.newRule.asset_id) {
-            this.newRule.asset_id = this.state.models[0].id;
-            this.newMaintLog.asset_id = this.state.models[0].id;
+          const activeMods = this.activeModels();
+          if (activeMods.length && !this.newRule.asset_id) {
+            this.newRule.asset_id = activeMods[0].id;
+            this.newMaintLog.asset_id = activeMods[0].id;
           }
           if (this.state.user?.role === 'admin') await this.loadAdminUsers();
+          this.trainingOverview.in_training = Boolean(this.state.user?.in_training);
+          if (this.isStaffRole() || this.state.user?.in_training) {
+            this.loadTrainingOverview();
+          }
           this.loadAnalytics();
           if (this.tab === 'admin' && this.state.user?.role !== 'admin') {
+            this.tab = 'scan';
+          }
+          if (this.tab === 'training' && !(this.isStaffRole() || this.state.user?.in_training)) {
             this.tab = 'scan';
           }
         }
       } catch (e) { /* Offline fallback */ }
     },
 
+    activeModels() {
+      return (this.state.models || []).filter(m => !m.archived);
+    },
+
+    activeBatteries() {
+      return (this.state.batteries || []).filter(b => !b.archived);
+    },
+
+    activeTransmitters() {
+      return (this.state.transmitters || []).filter(t => !t.archived);
+    },
+
+    activeLocations() {
+      return (this.state.locations || []).filter(l => !l.archived);
+    },
+
+    retiredFleetCount() {
+      const m = (this.state.models || []).filter(x => x.archived).length;
+      const b = (this.state.batteries || []).filter(x => x.archived).length;
+      const t = (this.state.transmitters || []).filter(x => x.archived).length;
+      const l = (this.state.locations || []).filter(x => x.archived).length;
+      return m + b + t + l;
+    },
+
     resolveScannedCode(code) {
       if (code.startsWith('M')) {
         const m = this.state.models.find(x => x.short_code === code);
-        if (m) this.addToTray('model', m.id);
+        if (m) {
+          if (m.archived) return this.notify(`${m.short_code} is retired — restore it in Fleet to log flights`);
+          this.addToTray('model', m.id);
+        }
       } else if (code.startsWith('B')) {
         const b = this.state.batteries.find(x => x.short_code === code);
-        if (b) this.addToTray('battery', b.id);
+        if (b) {
+          if (b.archived) return this.notify(`${b.short_code} is retired — restore it in Fleet to log activity`);
+          this.addToTray('battery', b.id);
+        }
       } else if (code.startsWith('T')) {
         const t = this.state.transmitters.find(x => x.short_code === code);
-        if (t) this.addToTray('transmitter', t.id);
+        if (t) {
+          if (t.archived) return this.notify(`${t.short_code} is retired — restore it in Fleet to select it`);
+          this.addToTray('transmitter', t.id);
+        }
       }
     },
 
@@ -313,8 +373,9 @@ function rcApp() {
     },
 
     addToTray(type, id) {
-      this.telemetryVoltage = null;
-      this.telemetryMahUsed = null;
+      this.telemetryVoltage = '';
+      this.telemetryFinalSocPct = '';
+      this.telemetryMahUsed = '';
       this.flightCellIr = '';
       this.flightNotes = '';
       this.dismissedModelMismatchKeys = [];
@@ -339,8 +400,9 @@ function rcApp() {
       this.dismissedModelMismatchKeys = [];
       this.quickMaint.summary = '';
       this.quickFault.summary = '';
-      this.telemetryVoltage = null;
-      this.telemetryMahUsed = null;
+      this.telemetryVoltage = '';
+      this.telemetryFinalSocPct = '';
+      this.telemetryMahUsed = '';
       this.flightCellIr = '';
       this.flightNotes = '';
       this.selectedModelId = '';
@@ -348,6 +410,10 @@ function rcApp() {
       this.selectedBat2Id = '';
       this.selectedRxBatId = '';
       this.selectedTxId = '';
+      this.isDualFlight = false;
+      this.dualInstructorId = '';
+      this.dualTraineeId = '';
+      this.dualTraineeLabel = '';
     },
 
     trayModel() {
@@ -409,13 +475,14 @@ function rcApp() {
         if (b0.pack_role === 'rx') {
           this.selectedRxBatId = b0.id;
           this.selectedBat1Id = '';
-          const linkedMod = this.state.models.find(x => x.rx_battery_id === b0.id || x.id === b0.last_model_id);
+          const linkedMod = this.activeModels().find(x => x.rx_battery_id === b0.id || x.id === b0.last_model_id);
           this.selectedModelId = linkedMod?.id || '';
         } else {
           this.selectedBat1Id = flightBats[0]?.id || b0.id;
           this.selectedBat2Id = flightBats[1]?.id || '';
           const compat = this.compatibleModelsForPrimaryBat();
-          this.selectedModelId = b0.last_model_id || compat[0]?.id || (this.state.models[0]?.id || '');
+          const lastMod = b0.last_model_id ? this.activeModels().find(x => x.id === b0.last_model_id) : null;
+          this.selectedModelId = lastMod?.id || compat[0]?.id || (this.activeModels()[0]?.id || '');
         }
         this.onModelChange(false);
         if (tx) this.selectedTxId = tx.id;
@@ -494,34 +561,117 @@ function rcApp() {
       return null;
     },
 
+    parsedVoltage() {
+      if (this.telemetryVoltage === '' || this.telemetryVoltage === null || this.telemetryVoltage === undefined) return null;
+      const n = Number(this.telemetryVoltage);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return n;
+    },
+
+    parsedFinalSocPct() {
+      if (this.telemetryFinalSocPct === '' || this.telemetryFinalSocPct === null || this.telemetryFinalSocPct === undefined) return null;
+      const n = Number(this.telemetryFinalSocPct);
+      if (!Number.isFinite(n)) return null;
+      return Math.max(0, Math.min(100, Math.round(n)));
+    },
+
+    parsedMahUsed() {
+      if (this.telemetryMahUsed === '' || this.telemetryMahUsed === null || this.telemetryMahUsed === undefined) return null;
+      const n = Number(this.telemetryMahUsed);
+      if (!Number.isFinite(n) || n < 0) return null;
+      return Math.round(n);
+    },
+
     flightVoltageText() {
+      const volt = this.parsedVoltage();
       const b = this.primaryBattery();
-      if (!this.telemetryVoltage || !b || !b.cell_count) return '';
-      const perCell = this.telemetryVoltage / b.cell_count;
-      return `Per cell: ${perCell.toFixed(2)} V/cell ${perCell < 3.70 ? '⚠️ Low' : ''}`;
+      if (volt === null || !b || !b.cell_count) return '';
+      const perCell = volt / b.cell_count;
+      return `Per cell: ${perCell.toFixed(2)} V/cell${perCell < 3.70 ? ' ⚠️ Low' : ''}`;
     },
 
-    flightMahText() {
+    voltageCurveEstimate() {
+      const volt = this.parsedVoltage();
       const b = this.primaryBattery();
-      if (!this.telemetryMahUsed || !b || !b.capacity_mah) return '';
-      const pct = Math.round((this.telemetryMahUsed / b.capacity_mah) * 100);
-      return `Used: ${pct}% ${pct > 80 ? '⚠️ >80%' : ''}`;
+      if (volt === null || !b || !b.cell_count) return null;
+      const perCell = volt / b.cell_count;
+      const remainingPct = interpolateOcvSoc(b.chemistry, perCell);
+      if (remainingPct === null) return null;
+      const cap = b.capacity_mah > 0 ? b.capacity_mah : 0;
+      const estMah = cap > 0 ? Math.round((cap * (100 - remainingPct)) / 100) : null;
+      return { remainingPct, estMah };
     },
 
-    estimatedMahInfo() {
+    finalSocPlaceholder() {
+      const pct = this.parsedFinalSocPct();
+      const mah = this.parsedMahUsed();
       const b = this.primaryBattery();
-      if (!this.telemetryVoltage || !b || !b.cell_count || !b.capacity_mah) return null;
-      const perCell = this.telemetryVoltage / b.cell_count;
-      const soc = interpolateOcvSoc(b.chemistry, perCell);
-      if (soc === null) return null;
-      const pctUsed = Math.max(0, Math.min(100, 100 - soc));
-      const mah = Math.round((b.capacity_mah * pctUsed) / 100);
-      return { mah, pct: pctUsed };
+      const cap = (b && b.capacity_mah > 0) ? b.capacity_mah : 0;
+      if (pct === null && mah !== null && cap > 0) {
+        const estPct = Math.max(0, Math.min(100, Math.round(100 - (mah / cap) * 100)));
+        return `~${estPct}`;
+      }
+      if (pct === null && mah === null) {
+        const vEst = this.voltageCurveEstimate();
+        if (vEst) return `~${vEst.remainingPct}`;
+      }
+      return 'e.g. 35';
     },
 
-    estimatedMahText() {
-      const est = this.estimatedMahInfo();
-      return est ? `~est. ${est.mah} mAh (${est.pct}% used)` : '';
+    mahUsedPlaceholder() {
+      const pct = this.parsedFinalSocPct();
+      const mah = this.parsedMahUsed();
+      const b = this.primaryBattery();
+      const cap = (b && b.capacity_mah > 0) ? b.capacity_mah : 0;
+      if (mah === null && pct !== null && cap > 0) {
+        const estMah = Math.round((cap * (100 - pct)) / 100);
+        return `~${estMah}`;
+      }
+      if (mah === null && pct === null) {
+        const vEst = this.voltageCurveEstimate();
+        if (vEst && vEst.estMah !== null) return `~${vEst.estMah}`;
+      }
+      return 'e.g. 1650';
+    },
+
+    telemetrySummaryText() {
+      const pct = this.parsedFinalSocPct();
+      const mah = this.parsedMahUsed();
+      const b = this.primaryBattery();
+      const cap = (b && b.capacity_mah > 0) ? b.capacity_mah : 0;
+
+      if (pct !== null && mah !== null) {
+        let note = '';
+        if (cap > 0) {
+          const deviation = Math.abs(pct + (mah / cap) * 100 - 100);
+          if (deviation > 10) {
+            note = ` (differs >10% from ${cap} mAh nominal — both saved as entered)`;
+          }
+        }
+        return `Remaining: ${pct}% · Drawn: ${mah} mAh${note}`;
+      }
+      if (mah !== null) {
+        if (cap > 0) {
+          const estPct = Math.max(0, Math.min(100, Math.round(100 - (mah / cap) * 100)));
+          return `Drawn: ${mah} mAh · Est. remaining: ~${estPct}%`;
+        }
+        return `Drawn: ${mah} mAh`;
+      }
+      if (pct !== null) {
+        if (cap > 0) {
+          const estMah = Math.round((cap * (100 - pct)) / 100);
+          return `Remaining: ${pct}% · Est. draw: ~${estMah} mAh`;
+        }
+        return `Remaining: ${pct}%`;
+      }
+      const vEst = this.voltageCurveEstimate();
+      if (vEst) {
+        if (vEst.estMah !== null) {
+          return `Est. remaining: ~${vEst.remainingPct}% · Est. draw: ~${vEst.estMah} mAh`;
+        }
+        return `Est. remaining: ~${vEst.remainingPct}%`;
+      }
+      return '';
     },
 
     replacedPctText() {
@@ -627,11 +777,22 @@ function rcApp() {
       const parts = [m ? m.name : 'Unlisted Model'];
       if (b1 && this.needsFlightBattery()) parts.push(b1.short_code + (b2 ? '+' + b2.short_code : ''));
       if (rx && this.needsRxBattery()) parts.push('Rx:' + rx.short_code);
+      const canLogTraining = Boolean(this.state.user && (this.isStaffRole() || this.state.user.in_training));
+      if (this.isDualFlight && canLogTraining) {
+        if (this.isStaffRole()) {
+          const tObj = (this.trainingOverview?.trainees || []).find(t => t.id === this.dualTraineeId);
+          const tName = tObj ? tObj.display_name : ((this.dualTraineeLabel || '').trim() || 'Guest / Trial');
+          parts.push('Training: ' + tName);
+        } else {
+          const iObj = (this.state.instructors || []).find(i => i.id === this.dualInstructorId);
+          parts.push('Training: ' + (iObj ? iObj.display_name : 'Supervised solo'));
+        }
+      }
       return parts.join(' · ');
     },
 
     sortedBatteries(roleFilter = null, model = null) {
-      return [...this.state.batteries]
+      return this.activeBatteries()
         .filter(b => !roleFilter || (b.pack_role || 'flight') === roleFilter)
         .sort((a, b) => {
           const aReady = a.status === 'READY' ? 0 : 1;
@@ -649,7 +810,7 @@ function rcApp() {
     compatibleModelsForPrimaryBat() {
       const b = this.trayBatteries()[0];
       if (!b || (b.pack_role || 'flight') !== 'flight') return [];
-      return this.state.models.filter(m =>
+      return this.activeModels().filter(m =>
         m.power_source === 'Electric' &&
         (!m.min_cells || b.cell_count >= m.min_cells) &&
         (!m.max_cells || b.cell_count <= m.max_cells) &&
@@ -906,11 +1067,15 @@ function rcApp() {
       if (this.needsSecondBattery() && this.selectedBat2Id && !batIds.includes(this.selectedBat2Id)) batIds.push(this.selectedBat2Id);
       const rxIds = (this.needsRxBattery() && this.selectedRxBatId) ? [this.selectedRxBatId] : [];
 
-      const est = (!this.telemetryMahUsed && this.telemetryVoltage) ? this.estimatedMahInfo() : null;
-      const mahToSend = this.telemetryMahUsed ? Number(this.telemetryMahUsed) : (est ? est.mah : null);
-      const mahEstimated = Boolean(!this.telemetryMahUsed && est);
+      const volt = this.parsedVoltage();
+      const finalSoc = this.parsedFinalSocPct();
+      const mahUsed = this.parsedMahUsed();
       const minsLogged = this.flightMins;
 
+      const canLogTraining = Boolean(this.state.user && (this.isStaffRole() || this.state.user.in_training));
+      const dualActive = Boolean(this.isDualFlight && canLogTraining);
+      const staffDual = dualActive && this.isStaffRole();
+      const traineeDual = dualActive && !this.isStaffRole();
       const res = await this.postOrQueue({
         event_type: 'FLIGHT',
         battery_ids: batIds,
@@ -920,13 +1085,18 @@ function rcApp() {
         location_name: this.detectedLocation,
         weather_summary: this.weatherPreview || '',
         flight_mins: minsLogged,
-        end_voltage: this.telemetryVoltage ? Number(this.telemetryVoltage) : null,
-        mah_used: mahToSend,
-        mah_estimated: mahEstimated,
+        end_voltage: volt,
+        final_soc_pct: finalSoc,
+        mah_used: mahUsed,
+        mah_estimated: false,
         cell_ir_mohms: this.flightCellIr ? String(this.flightCellIr).trim() : '',
         override_mode: overrideMode,
         override_note: overrideNote,
-        notes: this.flightNotes || ''
+        notes: this.flightNotes || '',
+        is_dual: dualActive,
+        instructor_id: traineeDual && this.dualInstructorId ? this.dualInstructorId : null,
+        trainee_id: staffDual && this.dualTraineeId ? this.dualTraineeId : null,
+        trainee_label: staffDual && !this.dualTraineeId ? (this.dualTraineeLabel || '').trim() : ''
       });
 
       const lastCfg = {
@@ -966,27 +1136,24 @@ function rcApp() {
       const cfg = this.lastFlightConfig;
       if (!cfg) return;
       this.clearTray();
-      if (cfg.model_id && this.state.models.some(m => m.id === cfg.model_id)) {
-        this.tray.push({ type: 'model', id: cfg.model_id });
-      }
-      if (cfg.bat1_id && this.state.batteries.some(b => b.id === cfg.bat1_id)) {
-        this.tray.push({ type: 'battery', id: cfg.bat1_id });
-      }
-      if (cfg.bat2_id && this.state.batteries.some(b => b.id === cfg.bat2_id)) {
-        this.tray.push({ type: 'battery', id: cfg.bat2_id });
-      }
-      if (cfg.rx_bat_id && this.state.batteries.some(b => b.id === cfg.rx_bat_id) && !this.tray.some(x => x.id === cfg.rx_bat_id)) {
+      const hasModel = cfg.model_id && this.activeModels().some(m => m.id === cfg.model_id);
+      const hasBat1 = cfg.bat1_id && this.activeBatteries().some(b => b.id === cfg.bat1_id);
+      const hasBat2 = cfg.bat2_id && this.activeBatteries().some(b => b.id === cfg.bat2_id);
+      const hasRx = cfg.rx_bat_id && this.activeBatteries().some(b => b.id === cfg.rx_bat_id);
+      const hasTx = cfg.tx_id && this.activeTransmitters().some(t => t.id === cfg.tx_id);
+      if (hasModel) this.tray.push({ type: 'model', id: cfg.model_id });
+      if (hasBat1) this.tray.push({ type: 'battery', id: cfg.bat1_id });
+      if (hasBat2) this.tray.push({ type: 'battery', id: cfg.bat2_id });
+      if (hasRx && !this.tray.some(x => x.id === cfg.rx_bat_id)) {
         this.tray.push({ type: 'battery', id: cfg.rx_bat_id });
       }
-      if (cfg.tx_id && this.state.transmitters.some(t => t.id === cfg.tx_id)) {
-        this.tray.push({ type: 'transmitter', id: cfg.tx_id });
-      }
+      if (hasTx) this.tray.push({ type: 'transmitter', id: cfg.tx_id });
       this.syncTraySelections();
-      if (cfg.model_id) this.selectedModelId = cfg.model_id;
-      if (cfg.bat1_id) this.selectedBat1Id = cfg.bat1_id;
-      if (cfg.bat2_id) this.selectedBat2Id = cfg.bat2_id;
-      if (cfg.rx_bat_id) this.selectedRxBatId = cfg.rx_bat_id;
-      if (cfg.tx_id) this.selectedTxId = cfg.tx_id;
+      if (hasModel) this.selectedModelId = cfg.model_id;
+      if (hasBat1) this.selectedBat1Id = cfg.bat1_id;
+      if (hasBat2) this.selectedBat2Id = cfg.bat2_id;
+      if (hasRx) this.selectedRxBatId = cfg.rx_bat_id;
+      if (hasTx) this.selectedTxId = cfg.tx_id;
       if (cfg.flight_mins) this.flightMins = cfg.flight_mins;
       this.scanIntent = 'flight';
     },
@@ -1074,13 +1241,13 @@ function rcApp() {
 
     allFaultyAssets() {
       const out = [];
-      for (const m of this.state.models) {
+      for (const m of this.activeModels()) {
         if (m.active_fault) out.push({ type: 'model', id: m.id, label: `${m.short_code} · ${m.name}`, fault: m.active_fault });
       }
-      for (const b of this.state.batteries) {
+      for (const b of this.activeBatteries()) {
         if (b.active_fault) out.push({ type: 'battery', id: b.id, label: `${b.short_code} · ${b.label}`, fault: b.active_fault });
       }
-      for (const t of this.state.transmitters) {
+      for (const t of this.activeTransmitters()) {
         if (t.active_fault) out.push({ type: 'transmitter', id: t.id, label: `${t.short_code} · ${t.name}`, fault: t.active_fault });
       }
       return out;
@@ -1093,6 +1260,30 @@ function rcApp() {
       this.notify('Fault marked repaired');
     },
 
+    async retireFleetAsset(assetType, item) {
+      const label = item.short_code ? `${item.short_code} (${item.name || item.label || ''})` : (item.name || item.label || 'item');
+      const reason = prompt(`Retire or delete ${label}?\nItems with log history will be archived; unused items will be deleted.\n\nOptional retirement reason (leave blank if none):`, '');
+      if (reason === null) return;
+      const res = await fetch(`/api/fleet/${assetType}/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ retire_reason: reason.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to retire item');
+      this.tray = this.tray.filter(x => !(x.type === assetType && x.id === item.id));
+      await this.refreshState();
+      this.notify(data.archived ? `Retired ${item.short_code || label} (log history preserved)` : `Deleted ${item.short_code || label}`);
+    },
+
+    async restoreFleetAsset(assetType, item) {
+      const res = await fetch(`/api/fleet/${assetType}/${encodeURIComponent(item.id)}/restore`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to restore item');
+      await this.refreshState();
+      this.notify(`Restored ${item.short_code || item.name || item.label || 'item'}`);
+    },
+
     _matchesTerms(q, hay) {
       const terms = (q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
       if (!terms.length) return true;
@@ -1102,19 +1293,21 @@ function rcApp() {
 
     filteredBatteries() {
       return this.state.batteries.filter((b) => {
+        if (!this.showRetired && b.archived) return false;
         if (this.batFilter === 'ready' && b.status !== 'READY') return false;
         if (this.batFilter === 'needs_charge' && b.status !== 'DISCHARGED' && b.status !== 'FLOWN') return false;
         if (this.batFilter === 'storage' && b.status !== 'STORAGE') return false;
         if (this.batFilter === 'faults' && !b.active_fault) return false;
         const cells = b.cell_count ? `${b.cell_count}s ${b.cell_count}s${b.parallel_count > 1 ? b.parallel_count + 'p' : ''}` : '';
         const cap = b.capacity_mah ? `${b.capacity_mah} ${b.capacity_mah}mah` : '';
-        const hay = `${b.short_code || ''} ${b.label || ''} ${b.chemistry || ''} ${cells} ${cap} ${b.pack_role || 'flight'} ${b.status || ''} ${b.active_fault || ''}`;
+        const hay = `${b.short_code || ''} ${b.label || ''} ${b.chemistry || ''} ${cells} ${cap} ${b.pack_role || 'flight'} ${b.status || ''} ${b.active_fault || ''} ${b.retire_reason || ''}`;
         return this._matchesTerms(this.batSearch, hay);
       });
     },
 
     filteredModels() {
       return this.state.models.filter((m) => {
+        if (!this.showRetired && m.archived) return false;
         if (this.modFilter === 'electric' && m.power_source !== 'Electric') return false;
         if (this.modFilter === 'ic' && !['Glow', 'Petrol', 'Turbine'].includes(m.power_source)) return false;
         if (this.modFilter === 'glider' && m.model_type !== 'Glider' && m.power_source !== 'None') return false;
@@ -1125,27 +1318,29 @@ function rcApp() {
           for (let c = m.min_cells; c <= hi; c++) cellTags += ` ${c}s`;
         }
         const mahTags = `${m.min_mah || ''} ${m.max_mah || ''}`;
-        const hay = `${m.short_code || ''} ${m.name || ''} ${m.model_type || ''} ${m.power_source || ''} ${cellTags} ${mahTags} ${m.active_fault || ''}`;
+        const hay = `${m.short_code || ''} ${m.name || ''} ${m.model_type || ''} ${m.power_source || ''} ${cellTags} ${mahTags} ${m.active_fault || ''} ${m.retire_reason || ''}`;
         return this._matchesTerms(this.modSearch, hay);
       });
     },
 
     filteredTransmitters() {
       return this.state.transmitters.filter((t) => {
-        const hay = `${t.short_code || ''} ${t.name || ''} ${t.protocol || ''} ${t.active_fault || ''}`;
+        if (!this.showRetired && t.archived) return false;
+        const hay = `${t.short_code || ''} ${t.name || ''} ${t.protocol || ''} ${t.active_fault || ''} ${t.retire_reason || ''}`;
         return this._matchesTerms(this.txSearch, hay);
       });
     },
 
     filteredLocations() {
       return this.state.locations.filter((loc) => {
+        if (!this.showRetired && loc.archived) return false;
         const hay = `${loc.name || ''} ${loc.radius_meters || ''}m`;
         return this._matchesTerms(this.siteSearch, hay);
       });
     },
 
     isOver48hFullCharge(b) {
-      if (!b || b.status !== 'READY' || !b.status_updated_at) return false;
+      if (!b || b.archived || b.status !== 'READY' || !b.status_updated_at) return false;
       const chem = (b.chemistry || 'LiPo').trim().toUpperCase();
       if (chem !== 'LIPO' && chem !== 'LIHV') return false;
       const ts = new Date(b.status_updated_at).getTime();
@@ -1154,12 +1349,12 @@ function rcApp() {
     },
 
     fleetDischargedCount() {
-      return this.state.batteries.filter(b => b.status === 'DISCHARGED' || b.status === 'FLOWN').length;
+      return this.activeBatteries().filter(b => b.status === 'DISCHARGED' || b.status === 'FLOWN').length;
     },
 
     fleetFaultCount(kind) {
       const list = this.state[kind] || [];
-      return list.filter(x => Boolean(x.active_fault)).length;
+      return list.filter(x => !x.archived && Boolean(x.active_fault)).length;
     },
 
     async installPwa() {
@@ -1255,10 +1450,11 @@ function rcApp() {
     },
 
     detectGeofence() {
-      if (!('geolocation' in navigator) || !this.state.locations.length) return;
+      const sites = this.activeLocations();
+      if (!('geolocation' in navigator) || !sites.length) return;
       navigator.geolocation.getCurrentPosition((pos) => {
         const { latitude: lat1, longitude: lon1 } = pos.coords;
-        for (const site of this.state.locations) {
+        for (const site of sites) {
           const R = 6371000;
           const dLat = (site.latitude - lat1) * Math.PI / 180;
           const dLon = (site.longitude - lon1) * Math.PI / 180;
@@ -1273,17 +1469,149 @@ function rcApp() {
       }, () => {}, { maximumAge: 300000, timeout: 4000 });
     },
 
-    pinCurrentSite() {
-      const name = prompt('Flying site name:');
-      if (!name) return;
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        await fetch('/api/assets/locations', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, latitude: pos.coords.latitude, longitude: pos.coords.longitude, radius_meters: 400 })
-        });
-        await this.refreshState();
-        this.notify('Flying site saved');
+    resetLocForm() {
+      this.locForm = { name: '', radius_meters: 400, latitude: '', longitude: '', is_club_asset: false };
+    },
+
+    toggleAddSite() {
+      const opening = !this.showAddSite;
+      this.resetLocForm();
+      this.showAddSite = opening;
+      if (opening) {
+        this.showEditSite = false;
+        this.fleetSections.sites = true;
+      }
+    },
+
+    fillAddSiteGps() {
+      if (!('geolocation' in navigator)) return alert('Geolocation is not supported on this device.');
+      this.gpsUpdating = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.locForm.latitude = Number(pos.coords.latitude.toFixed(6));
+          this.locForm.longitude = Number(pos.coords.longitude.toFixed(6));
+          this.gpsUpdating = false;
+          this.notify('Coordinates filled from current GPS');
+        },
+        (err) => {
+          this.gpsUpdating = false;
+          alert(err?.message ? `Unable to read GPS: ${err.message}` : 'Unable to read current GPS location.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    },
+
+    async saveNewSite() {
+      const name = (this.locForm.name || '').trim();
+      if (!name) return alert('Please enter a flying site name.');
+      const lat = Number(this.locForm.latitude);
+      const lon = Number(this.locForm.longitude);
+      if (this.locForm.latitude === '' || this.locForm.latitude === null || !Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return alert('Please enter a valid latitude or click "Use Current GPS".');
+      }
+      if (this.locForm.longitude === '' || this.locForm.longitude === null || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+        return alert('Please enter a valid longitude or click "Use Current GPS".');
+      }
+      const radius_meters = Math.max(50, Math.min(10000, Number(this.locForm.radius_meters || 400)));
+      const res = await fetch('/api/assets/locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          latitude: lat,
+          longitude: lon,
+          radius_meters,
+          is_club_asset: Boolean(this.locForm.is_club_asset)
+        })
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to save flying site');
+      this.resetLocForm();
+      this.showAddSite = false;
+      await this.refreshState();
+      this.detectGeofence();
+      this.notify('Flying site saved');
+    },
+
+    canManageLocation(loc) {
+      if (!loc || !this.state.user) return false;
+      if (loc.is_club_asset) return this.isStaffRole();
+      return loc.owner_id === this.state.user.id;
+    },
+
+    openEditSite(loc) {
+      this.showAddSite = false;
+      this.editSite = {
+        id: loc.id,
+        name: loc.name || '',
+        radius_m: Number(loc.radius_meters || 400),
+        lat: Number(loc.latitude || 0),
+        lon: Number(loc.longitude || 0),
+        is_club_asset: Boolean(loc.is_club_asset)
+      };
+      this.showEditSite = true;
+      this.fleetSections.sites = true;
+    },
+
+    updateSiteGps() {
+      if (!('geolocation' in navigator)) return alert('Geolocation is not supported on this device.');
+      this.gpsUpdating = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.editSite.lat = Number(pos.coords.latitude.toFixed(6));
+          this.editSite.lon = Number(pos.coords.longitude.toFixed(6));
+          this.gpsUpdating = false;
+          this.notify('Coordinates updated from current GPS');
+        },
+        (err) => {
+          this.gpsUpdating = false;
+          alert(err?.message ? `Unable to read GPS: ${err.message}` : 'Unable to read current GPS location.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    },
+
+    async saveSiteEdit() {
+      const name = (this.editSite.name || '').trim();
+      if (!name) return alert('Please enter a flying site name.');
+      const body = {
+        name,
+        lat: Number(this.editSite.lat),
+        lon: Number(this.editSite.lon),
+        radius_m: Math.max(50, Math.min(10000, Number(this.editSite.radius_m || 400)))
+      };
+      if (this.state.user?.role === 'admin') {
+        body.is_club_asset = Boolean(this.editSite.is_club_asset);
+      }
+      const res = await fetch(`/api/locations/${encodeURIComponent(this.editSite.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to update flying site');
+      this.showEditSite = false;
+      await this.refreshState();
+      this.detectGeofence();
+      this.notify('Flying site updated');
+    },
+
+    async archiveSite(loc) {
+      if (!confirm(`Archive or delete flying site "${loc.name}"?\nSites referenced in flight logs will be archived; unused sites will be deleted.`)) return;
+      const res = await fetch(`/api/locations/${encodeURIComponent(loc.id)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to archive flying site');
+      if (this.showEditSite && this.editSite.id === loc.id) this.showEditSite = false;
+      await this.refreshState();
+      this.notify(data.archived ? `Archived "${loc.name}" (log history preserved)` : `Deleted "${loc.name}"`);
+    },
+
+    async restoreSite(loc) {
+      const res = await fetch(`/api/locations/${encodeURIComponent(loc.id)}/restore`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to restore flying site');
+      await this.refreshState();
+      this.notify(`Restored "${loc.name}"`);
     },
 
     async uploadAssetPhoto(event, targetObj) {
@@ -1546,14 +1874,20 @@ function rcApp() {
       await this.loadAdminSupport();
     },
 
-    async toggleUserRole(u) {
-      const nextRole = u.role === 'admin' ? 'member' : 'admin';
-      if (!confirm(`Change ${u.display_name} to ${nextRole.toUpperCase()}?`)) return;
+    async updateUserRole(u, nextRole, selectEl = null) {
+      if (!nextRole || nextRole === u.role) return;
+      if (!confirm(`Change ${u.display_name} to ${nextRole.toUpperCase()}?`)) {
+        if (selectEl) selectEl.value = u.role || 'member';
+        return;
+      }
       const res = await fetch(`/api/admin/users/${u.id}/role`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: nextRole })
       });
-      if (!res.ok) return alert((await res.json()).detail || 'Unable to update role');
+      if (!res.ok) {
+        if (selectEl) selectEl.value = u.role || 'member';
+        return alert((await res.json()).detail || 'Unable to update role');
+      }
       await this.loadAdminUsers();
       this.notify(`Updated ${u.display_name} to ${nextRole}`);
     },
@@ -1602,6 +1936,63 @@ function rcApp() {
       await this.loadAdminUsers();
       const s = data.summary;
       this.notify(`Restored ${s.models} models, ${s.batteries} packs & ${s.logs} logs into ${u.display_name}`);
+    },
+
+    async startClearLogsFlow() {
+      if (this.clearLogsBusy) return;
+      this.clearLogsBusy = true;
+      try {
+        const res = await fetch('/api/export/json', { credentials: 'same-origin' });
+        if (!res.ok) {
+          alert('Unable to download pre-reset backup. Reset cancelled for safety.');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `rc-pre-reset-backup-${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        this.clearLogsConfirmText = '';
+        this.showClearLogsConfirm = true;
+        this.notify('Pre-reset JSON backup downloaded');
+      } catch (e) {
+        alert('Network error downloading pre-reset backup. Reset cancelled for safety.');
+      } finally {
+        this.clearLogsBusy = false;
+      }
+    },
+
+    cancelClearLogsFlow() {
+      this.showClearLogsConfirm = false;
+      this.clearLogsConfirmText = '';
+    },
+
+    async confirmClearLogs() {
+      if (this.clearLogsBusy || this.clearLogsConfirmText.trim() !== 'RESET') return;
+      this.clearLogsBusy = true;
+      try {
+        const res = await fetch('/api/account/clear-logs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'RESET' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return alert(data.detail || 'Unable to clear logs');
+        this.showClearLogsConfirm = false;
+        this.clearLogsConfirmText = '';
+        await this.refreshState();
+        await this.loadAnalytics();
+        this.notify(`Cleared ${data.logs_deleted || 0} log(s) and reset ${data.batteries_reset || 0} personal pack(s)`);
+      } catch (e) {
+        alert('Offline or network error while clearing logs.');
+      } finally {
+        this.clearLogsBusy = false;
+      }
     },
 
     async deleteAccount() {

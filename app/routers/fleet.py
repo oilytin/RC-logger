@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 import segno
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -19,10 +19,12 @@ from app.db import get_db, now_iso
 from app.schemas import (
     BatteryPayload,
     LocationPayload,
+    LocationUpdatePayload,
     MaintenanceLogPayload,
     MaintenanceRulePayload,
     ModelPayload,
     PreferredBatteryPayload,
+    RetireAssetPayload,
     TransmitterPayload,
 )
 
@@ -32,6 +34,15 @@ _ASSET_META = {
     "model": ("models", "model_id"),
     "battery": ("batteries", "battery_id"),
     "transmitter": ("transmitters", "transmitter_id"),
+}
+
+_FLEET_ASSET_ALIASES = {
+    "model": ("models", "model_id", "model"),
+    "models": ("models", "model_id", "model"),
+    "battery": ("batteries", "battery_id", "battery"),
+    "batteries": ("batteries", "battery_id", "battery"),
+    "transmitter": ("transmitters", "transmitter_id", "transmitter"),
+    "transmitters": ("transmitters", "transmitter_id", "transmitter"),
 }
 
 
@@ -44,7 +55,7 @@ def compute_due_rules(db, user_id: str):
         LEFT JOIN models m ON r.asset_type = 'model' AND r.asset_id = m.id
         LEFT JOIN transmitters t ON r.asset_type = 'transmitter' AND r.asset_id = t.id
         LEFT JOIN batteries b ON r.asset_type = 'battery' AND r.asset_id = b.id
-        WHERE r.owner_id = ?
+        WHERE r.owner_id = ? AND COALESCE(m.archived, t.archived, b.archived, 0) = 0
         """,
         (user_id,),
     ).fetchall()
@@ -107,6 +118,22 @@ def _code_range(prefix: str, start: int, end: int) -> List[str]:
     return [f"{prefix}{i:02d}" for i in range(s, e + 1)]
 
 
+def _resolve_club_asset_flag(db, table_name: str, asset_id: Optional[str], requested_flag: bool, user: dict) -> int:
+    """Resolve is_club_asset safely on create/update while enforcing ownership and staff rules."""
+    existing = None
+    if asset_id:
+        existing = db.execute(f"SELECT owner_id, is_club_asset FROM {table_name} WHERE id = ?", (asset_id,)).fetchone()
+        if existing:
+            if existing["is_club_asset"] == 1:
+                if user["role"] not in ("instructor", "admin"):
+                    raise HTTPException(status_code=403, detail="Instructor or admin access required to edit club assets")
+            elif existing["owner_id"] != user["id"] and user["role"] != "admin":
+                raise HTTPException(status_code=403, detail="Not permitted to edit another member's asset")
+    if user["role"] == "admin":
+        return int(bool(requested_flag))
+    return int(existing["is_club_asset"]) if existing else 0
+
+
 @router.post("/api/assets/batteries")
 def save_battery(payload: BatteryPayload, user=Depends(get_current_user)):
     code = payload.short_code.strip().upper()
@@ -117,6 +144,7 @@ def save_battery(payload: BatteryPayload, user=Depends(get_current_user)):
     max_f = payload.max_flights_per_charge if role in ("rx", "tx") else 1
     sorties = max(0, payload.flights_since_charge or 0) if role in ("rx", "tx") else 0
     with get_db() as db:
+        is_club = _resolve_club_asset_flag(db, "batteries", payload.id, payload.is_club_asset, user)
         db.execute(
             """
             INSERT INTO batteries (id, short_code, owner_id, is_club_asset, label, chemistry, cell_count, parallel_count,
@@ -132,7 +160,7 @@ def save_battery(payload: BatteryPayload, user=Depends(get_current_user)):
                 last_model_id=excluded.last_model_id, photo_path=COALESCE(excluded.photo_path, batteries.photo_path), notes=excluded.notes
             """,
             (
-                bid, code, user["id"], int(payload.is_club_asset and user["role"] == "admin"),
+                bid, code, user["id"], is_club,
                 payload.label.strip(), payload.chemistry.strip(), payload.cell_count, payload.parallel_count,
                 payload.capacity_mah, payload.charge_c, payload.discharge_c, payload.weight_g,
                 role, max_f, sorties, payload.status.upper(), payload.cycle_count, payload.last_model_id or None,
@@ -149,6 +177,7 @@ def save_model(payload: ModelPayload, user=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Model code must look like M01")
     mid = payload.id or f"mod_{uuid.uuid4().hex[:10]}"
     with get_db() as db:
+        is_club = _resolve_club_asset_flag(db, "models", payload.id, payload.is_club_asset, user)
         db.execute(
             """
             INSERT INTO models (id, short_code, owner_id, is_club_asset, name, model_type, power_source,
@@ -168,7 +197,7 @@ def save_model(payload: ModelPayload, user=Depends(get_current_user)):
                 notes=excluded.notes
             """,
             (
-                mid, code, user["id"], int(payload.is_club_asset and user["role"] == "admin"),
+                mid, code, user["id"], is_club,
                 payload.name.strip(), payload.model_type.strip(), payload.power_source.strip(),
                 payload.min_cells, payload.max_cells, max(1, min(2, payload.packs_per_flight)),
                 payload.min_mah, payload.max_mah, payload.rx_battery_id or None, payload.rx_battery_2_id or None,
@@ -184,15 +213,17 @@ def save_model(payload: ModelPayload, user=Depends(get_current_user)):
 @router.post("/api/assets/models/{model_id}/preferred-batteries")
 def add_preferred_battery(model_id: str, payload: PreferredBatteryPayload, user=Depends(get_current_user)):
     """Append a battery ID to a model's preferred_battery_ids list."""
+    is_staff = user["role"] in ("instructor", "admin")
+    hw_filter = "owner_id = ? OR is_club_asset = 1" if is_staff else "owner_id = ? AND is_club_asset = 0"
     with get_db() as db:
         model_row = db.execute(
-            "SELECT id, preferred_battery_ids FROM models WHERE id = ? AND (owner_id = ? OR is_club_asset = 1)",
+            f"SELECT id, preferred_battery_ids FROM models WHERE id = ? AND ({hw_filter})",
             (model_id, user["id"]),
         ).fetchone()
         if not model_row:
             raise HTTPException(status_code=404, detail="Model not found")
         bat_row = db.execute(
-            "SELECT id FROM batteries WHERE id = ? AND (owner_id = ? OR is_club_asset = 1)",
+            f"SELECT id FROM batteries WHERE id = ? AND ({hw_filter})",
             (payload.battery_id, user["id"]),
         ).fetchone()
         if not bat_row:
@@ -214,6 +245,7 @@ def save_transmitter(payload: TransmitterPayload, user=Depends(get_current_user)
         raise HTTPException(status_code=400, detail="Transmitter code must look like T01")
     tid = payload.id or f"tx_{uuid.uuid4().hex[:10]}"
     with get_db() as db:
+        is_club = _resolve_club_asset_flag(db, "transmitters", payload.id, payload.is_club_asset, user)
         db.execute(
             """
             INSERT INTO transmitters (id, short_code, owner_id, is_club_asset, name, protocol, total_hours, photo_path, notes)
@@ -224,7 +256,7 @@ def save_transmitter(payload: TransmitterPayload, user=Depends(get_current_user)
                 photo_path=COALESCE(excluded.photo_path, transmitters.photo_path), notes=excluded.notes
             """,
             (
-                tid, code, user["id"], int(payload.is_club_asset and user["role"] == "admin"),
+                tid, code, user["id"], is_club,
                 payload.name.strip(), payload.protocol.strip(), payload.total_hours,
                 payload.photo_path, payload.notes.strip(),
             ),
@@ -235,6 +267,7 @@ def save_transmitter(payload: TransmitterPayload, user=Depends(get_current_user)
 @router.post("/api/assets/locations")
 def save_location(payload: LocationPayload, user=Depends(get_current_user)):
     lid = f"loc_{uuid.uuid4().hex[:10]}"
+    is_club = 1 if (bool(payload.is_club_asset) and user["role"] == "admin") else 0
     with get_db() as db:
         db.execute(
             """
@@ -242,7 +275,7 @@ def save_location(payload: LocationPayload, user=Depends(get_current_user)):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                lid, user["id"], int(payload.is_club_asset and user["role"] == "admin"),
+                lid, user["id"], is_club,
                 payload.name.strip(), payload.latitude, payload.longitude,
                 payload.radius_meters, payload.site_type.strip(), payload.notes.strip(),
             ),
@@ -326,12 +359,19 @@ def clear_asset_fault(asset_type: str, asset_id: str, user=Depends(get_current_u
     ts = now_iso()
     repair_note = "Fault marked repaired"
     with get_db() as db:
-        cur = db.execute(
-            f"UPDATE {table_name} SET active_fault = '' WHERE id = ? AND (owner_id = ? OR is_club_asset = 1)",
-            (asset_id, user["id"]),
-        )
-        if cur.rowcount == 0:
+        asset = db.execute(
+            f"SELECT id, owner_id, is_club_asset FROM {table_name} WHERE id = ?",
+            (asset_id,),
+        ).fetchone()
+        if not asset:
             raise HTTPException(status_code=404, detail="Asset not found")
+        if asset["is_club_asset"] == 1:
+            if user["role"] not in ("instructor", "admin"):
+                raise HTTPException(status_code=403, detail="Instructor or admin access required to clear faults on club assets")
+        elif asset["owner_id"] != user["id"]:
+            raise HTTPException(status_code=404, detail="Asset not found")
+
+        db.execute(f"UPDATE {table_name} SET active_fault = '' WHERE id = ?", (asset_id,))
         cur_flights = 0
         if asset_type == "model":
             row = db.execute("SELECT total_flights FROM models WHERE id = ?", (asset_id,)).fetchone()
@@ -345,6 +385,156 @@ def clear_asset_fault(asset_type: str, asset_id: str, user=Depends(get_current_u
         )
         _insert_asset_activity_log(db, user["id"], ts, "REPAIR", asset_type, asset_id, repair_note)
     return {"ok": True}
+
+
+def _require_fleet_asset_access(asset, user: dict, action: str):
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    if asset["is_club_asset"] == 1:
+        if user["role"] not in ("instructor", "admin"):
+            raise HTTPException(status_code=403, detail=f"Instructor or admin access required to {action} club assets")
+    elif asset["owner_id"] != user["id"] and user["role"] != "admin":
+        raise HTTPException(status_code=403, detail=f"Not permitted to {action} another member's asset")
+
+
+def _require_location_access(loc, user: dict, action: str):
+    if not loc:
+        raise HTTPException(status_code=404, detail="Flying site not found")
+    if loc["is_club_asset"] == 1:
+        if user["role"] not in ("instructor", "admin"):
+            raise HTTPException(status_code=403, detail=f"Instructor or admin access required to {action} club sites")
+    elif loc["owner_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail=f"Not permitted to {action} another member's flying site")
+
+
+@router.delete("/api/fleet/{asset_type}/{asset_id}")
+def retire_or_delete_fleet_asset(
+    asset_type: str,
+    asset_id: str,
+    retire_reason: str = Query(default=""),
+    payload: Optional[RetireAssetPayload] = Body(default=None),
+    user=Depends(get_current_user),
+):
+    """Soft-archive a fleet item if it has existing log history; hard-delete only when unused."""
+    meta = _FLEET_ASSET_ALIASES.get(asset_type.strip().lower())
+    if not meta:
+        raise HTTPException(status_code=400, detail="Invalid asset_type")
+    table_name, fk_col, canonical_type = meta
+    reason = ((payload.retire_reason if payload else "") or retire_reason or "").strip()[:200]
+
+    with get_db() as db:
+        asset = db.execute(
+            f"SELECT id, owner_id, is_club_asset FROM {table_name} WHERE id = ?",
+            (asset_id,),
+        ).fetchone()
+        _require_fleet_asset_access(asset, user, "retire")
+
+        has_logs = db.execute(
+            f"SELECT 1 FROM logs WHERE {fk_col} = ? LIMIT 1",
+            (asset_id,),
+        ).fetchone()
+        if has_logs:
+            db.execute(
+                f"UPDATE {table_name} SET archived = 1, archived_at = ?, retire_reason = ? WHERE id = ?",
+                (now_iso(), reason, asset_id),
+            )
+            return {"ok": True, "archived": True}
+
+        db.execute(
+            "DELETE FROM maintenance_rules WHERE asset_type = ? AND asset_id = ?",
+            (canonical_type, asset_id),
+        )
+        if canonical_type == "battery":
+            db.execute("UPDATE models SET rx_battery_id = NULL WHERE rx_battery_id = ?", (asset_id,))
+            db.execute("UPDATE models SET rx_battery_2_id = NULL WHERE rx_battery_2_id = ?", (asset_id,))
+        elif canonical_type == "transmitter":
+            db.execute("UPDATE models SET default_transmitter_id = NULL WHERE default_transmitter_id = ?", (asset_id,))
+        elif canonical_type == "model":
+            db.execute("UPDATE batteries SET last_model_id = NULL WHERE last_model_id = ?", (asset_id,))
+        db.execute(f"DELETE FROM {table_name} WHERE id = ?", (asset_id,))
+    return {"ok": True, "archived": False, "deleted": True}
+
+
+@router.post("/api/fleet/{asset_type}/{asset_id}/restore")
+def restore_fleet_asset(asset_type: str, asset_id: str, user=Depends(get_current_user)):
+    """Restore an archived fleet item back to active status."""
+    meta = _FLEET_ASSET_ALIASES.get(asset_type.strip().lower())
+    if not meta:
+        raise HTTPException(status_code=400, detail="Invalid asset_type")
+    table_name = meta[0]
+    with get_db() as db:
+        asset = db.execute(
+            f"SELECT id, owner_id, is_club_asset FROM {table_name} WHERE id = ?",
+            (asset_id,),
+        ).fetchone()
+        _require_fleet_asset_access(asset, user, "restore")
+        db.execute(
+            f"UPDATE {table_name} SET archived = 0, archived_at = NULL, retire_reason = '' WHERE id = ?",
+            (asset_id,),
+        )
+    return {"ok": True, "archived": False}
+
+
+@router.put("/api/locations/{loc_id}")
+def update_location(loc_id: str, payload: LocationUpdatePayload, user=Depends(get_current_user)):
+    """Update flying site name, coordinates, and geofence radius."""
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Flying site name is required")
+    lat = payload.lat if payload.lat is not None else payload.latitude
+    lon = payload.lon if payload.lon is not None else payload.longitude
+    radius_m = payload.radius_m if payload.radius_m is not None else payload.radius_meters
+
+    with get_db() as db:
+        loc = db.execute("SELECT * FROM locations WHERE id = ?", (loc_id,)).fetchone()
+        _require_location_access(loc, user, "edit")
+        next_lat = float(lat) if lat is not None else float(loc["latitude"])
+        next_lon = float(lon) if lon is not None else float(loc["longitude"])
+        next_radius = int(radius_m) if radius_m is not None else int(loc["radius_meters"])
+        next_site_type = payload.site_type.strip() if payload.site_type is not None else (loc["site_type"] or "Outdoor")
+        next_notes = payload.notes.strip() if payload.notes is not None else (loc["notes"] or "")
+        next_is_club = (
+            int(bool(payload.is_club_asset))
+            if (user["role"] == "admin" and payload.is_club_asset is not None)
+            else int(loc["is_club_asset"] or 0)
+        )
+        db.execute(
+            """
+            UPDATE locations
+            SET name = ?, latitude = ?, longitude = ?, radius_meters = ?, site_type = ?, notes = ?, is_club_asset = ?
+            WHERE id = ?
+            """,
+            (name, next_lat, next_lon, next_radius, next_site_type, next_notes, next_is_club, loc_id),
+        )
+        updated = db.execute("SELECT * FROM locations WHERE id = ?", (loc_id,)).fetchone()
+    return {"ok": True, "location": dict(updated)}
+
+
+@router.delete("/api/locations/{loc_id}")
+def archive_or_delete_location(loc_id: str, user=Depends(get_current_user)):
+    """Soft-archive a flying site if referenced by logs, or hard-delete if unused."""
+    with get_db() as db:
+        loc = db.execute("SELECT * FROM locations WHERE id = ?", (loc_id,)).fetchone()
+        _require_location_access(loc, user, "archive")
+        used = db.execute(
+            "SELECT 1 FROM logs WHERE LOWER(TRIM(location_name)) = LOWER(TRIM(?)) LIMIT 1",
+            (loc["name"],),
+        ).fetchone()
+        if used:
+            db.execute("UPDATE locations SET archived = 1 WHERE id = ?", (loc_id,))
+            return {"ok": True, "archived": True}
+        db.execute("DELETE FROM locations WHERE id = ?", (loc_id,))
+    return {"ok": True, "archived": False, "deleted": True}
+
+
+@router.post("/api/locations/{loc_id}/restore")
+def restore_location(loc_id: str, user=Depends(get_current_user)):
+    """Restore an archived flying site back to active status."""
+    with get_db() as db:
+        loc = db.execute("SELECT * FROM locations WHERE id = ?", (loc_id,)).fetchone()
+        _require_location_access(loc, user, "restore")
+        db.execute("UPDATE locations SET archived = 0 WHERE id = ?", (loc_id,))
+    return {"ok": True, "archived": False}
 
 
 @router.get("/api/stickers.pdf")

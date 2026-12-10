@@ -24,7 +24,7 @@
     <label>Model
       <select x-model="newRule.asset_id">
         <option value="">-- Select Model --</option>
-        <template x-for="m in state.models" :key="m.id"><option :value="m.id" x-text="m.name"></option></template>
+        <template x-for="m in activeModels()" :key="m.id"><option :value="m.id" x-text="m.name"></option></template>
       </select>
     </label>
     <label>Check Title <input x-model="newRule.title" placeholder="Check clevises & prop hub" /></label>
@@ -50,7 +50,7 @@
   <label>Model
     <select x-model="newMaintLog.asset_id">
       <option value="">-- Select Model --</option>
-      <template x-for="m in state.models" :key="m.id"><option :value="m.id" x-text="m.name"></option></template>
+      <template x-for="m in activeModels()" :key="m.id"><option :value="m.id" x-text="m.name"></option></template>
     </select>
   </label>
   <label>Category

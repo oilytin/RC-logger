@@ -1,10 +1,18 @@
 import hashlib
 import secrets
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from app.config import APP_BASE_URL, DB_PATH
+from app.config import (
+    APP_BASE_URL,
+    DB_PATH,
+    DEFAULT_CLUB_SITE_LAT,
+    DEFAULT_CLUB_SITE_LON,
+    DEFAULT_CLUB_SITE_NAME,
+    DEFAULT_CLUB_SITE_RADIUS_M,
+)
 
 
 def now_iso() -> str:
@@ -179,6 +187,19 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'open',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS training_sessions (
+                id TEXT PRIMARY KEY,
+                trainee_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                instructor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                session_date TEXT NOT NULL,
+                location_name TEXT DEFAULT '',
+                model_id TEXT,
+                flight_count INTEGER NOT NULL DEFAULT 0,
+                milestones_json TEXT NOT NULL DEFAULT '{}',
+                notes TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -218,6 +239,30 @@ def init_db():
         add_col(db, "logs", "mah_estimated INTEGER NOT NULL DEFAULT 0")
         add_col(db, "invites", "user_id TEXT")
 
+        add_col(db, "users", "in_training INTEGER NOT NULL DEFAULT 0")
+        add_col(db, "users", "ai_briefing_text TEXT DEFAULT ''")
+        add_col(db, "users", "ai_briefing_updated_at TEXT")
+
+        add_col(db, "logs", "is_dual INTEGER NOT NULL DEFAULT 0")
+        add_col(db, "logs", "instructor_id TEXT")
+        add_col(db, "logs", "trainee_id TEXT")
+        add_col(db, "logs", "trainee_label TEXT DEFAULT ''")
+        add_col(db, "logs", "training_session_id TEXT")
+
+        add_col(db, "models", "archived INTEGER NOT NULL DEFAULT 0")
+        add_col(db, "models", "archived_at TEXT")
+        add_col(db, "models", "retire_reason TEXT DEFAULT ''")
+
+        add_col(db, "batteries", "archived INTEGER NOT NULL DEFAULT 0")
+        add_col(db, "batteries", "archived_at TEXT")
+        add_col(db, "batteries", "retire_reason TEXT DEFAULT ''")
+
+        add_col(db, "transmitters", "archived INTEGER NOT NULL DEFAULT 0")
+        add_col(db, "transmitters", "archived_at TEXT")
+        add_col(db, "transmitters", "retire_reason TEXT DEFAULT ''")
+
+        add_col(db, "locations", "archived INTEGER NOT NULL DEFAULT 0")
+
         db.execute("UPDATE batteries SET status = 'DISCHARGED' WHERE status = 'FLOWN'")
 
         admin_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
@@ -228,3 +273,35 @@ def init_db():
                 (hash_token(raw_token), now_iso()),
             )
             print(f"\n=== ADMIN BOOTSTRAP LINK ===\n{APP_BASE_URL}/join/{raw_token}\n============================\n", flush=True)
+
+        if DEFAULT_CLUB_SITE_NAME and DEFAULT_CLUB_SITE_LAT and DEFAULT_CLUB_SITE_LON:
+            try:
+                site_lat = float(DEFAULT_CLUB_SITE_LAT)
+                site_lon = float(DEFAULT_CLUB_SITE_LON)
+            except ValueError:
+                site_lat = None
+                site_lon = None
+            if site_lat is not None and site_lon is not None:
+                existing_site = db.execute(
+                    "SELECT id FROM locations WHERE LOWER(name) = LOWER(?) LIMIT 1",
+                    (DEFAULT_CLUB_SITE_NAME,),
+                ).fetchone()
+                if not existing_site:
+                    first_admin = db.execute(
+                        "SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1"
+                    ).fetchone()
+                    if first_admin:
+                        db.execute(
+                            """
+                            INSERT INTO locations (id, owner_id, is_club_asset, name, latitude, longitude, radius_meters, site_type, notes)
+                            VALUES (?, ?, 1, ?, ?, ?, ?, 'Outdoor', 'Default club flying site')
+                            """,
+                            (
+                                f"loc_{uuid.uuid4().hex[:10]}",
+                                first_admin["id"],
+                                DEFAULT_CLUB_SITE_NAME,
+                                site_lat,
+                                site_lon,
+                                max(50, DEFAULT_CLUB_SITE_RADIUS_M),
+                            ),
+                        )

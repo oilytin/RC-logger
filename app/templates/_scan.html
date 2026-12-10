@@ -34,7 +34,7 @@
     <div class="grid">
       <select x-model="quickModelId" @change="if(quickModelId){ addToTray('model', quickModelId); quickModelId=''; }" style="margin:0">
         <option value="">+ Select Model...</option>
-        <template x-for="m in state.models" :key="m.id">
+        <template x-for="m in activeModels()" :key="m.id">
           <option :value="m.id" x-text="`${m.short_code} — ${m.name} (${m.power_source})`"></option>
         </template>
       </select>
@@ -106,11 +106,17 @@
   <label>Model
     <select x-model="selectedModelId" @change="onModelChange()">
       <option value="">-- Select Model --</option>
-      <template x-for="m in state.models" :key="m.id">
+      <template x-for="m in activeModels()" :key="m.id">
         <option :value="m.id" x-text="`${m.short_code} — ${m.name} (${m.power_source})`"></option>
       </template>
     </select>
   </label>
+
+  <!-- Model Setup & Startup Notes Card -->
+  <div class="setup-note-card" x-show="activeModel()?.notes && activeModel().notes.trim()" x-cloak>
+    <div class="setup-note-header">🛠 Setup &amp; Startup Notes</div>
+    <div class="setup-note-body" x-text="activeModel()?.notes"></div>
+  </div>
 
   <label x-show="needsFlightBattery()">Battery
     <select x-model="selectedBat1Id">
@@ -142,7 +148,7 @@
   <label>Transmitter
     <select x-model="selectedTxId">
       <option value="">-- None --</option>
-      <template x-for="t in state.transmitters" :key="t.id">
+      <template x-for="t in activeTransmitters()" :key="t.id">
         <option :value="t.id" x-text="`${t.short_code} — ${t.name}`"></option>
       </template>
     </select>
@@ -197,26 +203,61 @@
     </div>
   </template>
 
+  <!-- Buddy-Box / Training Flight (Instructors, Admins & Opted-In Trainees) -->
+  <div x-show="state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak style="margin:.65rem 0;padding:.6rem .7rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+    <label style="display:flex;align-items:center;gap:.55rem;margin-bottom:0;cursor:pointer">
+      <input type="checkbox" role="switch" x-model="isDualFlight" style="margin:0" />
+      <strong style="font-size:.9rem">Buddy-Box / Training Flight</strong>
+    </label>
+    <div x-show="isDualFlight" x-cloak style="margin-top:.55rem">
+      <div x-show="state.user && (state.user.role === 'instructor' || state.user.role === 'admin')">
+        <label style="margin-bottom:.45rem">Trainee
+          <select x-model="dualTraineeId" @change="if(dualTraineeId) dualTraineeLabel = ''" style="margin-bottom:0">
+            <option value="">Guest / Trial Flyer</option>
+            <template x-for="t in (trainingOverview.trainees || [])" :key="'dual_' + t.id">
+              <option :value="t.id" x-text="`${t.display_name} (${t.proficient_count}/${t.total_milestones} Proficient)`"></option>
+            </template>
+          </select>
+        </label>
+        <label x-show="!dualTraineeId" style="margin-bottom:0">Guest / Trial Flyer Name <small>(Optional)</small>
+          <input type="text" x-model="dualTraineeLabel" maxlength="60" placeholder="e.g. Sam (Trial flight)" style="margin-bottom:0" />
+        </label>
+      </div>
+      <div x-show="state.user && state.user.role === 'member' && state.user.in_training">
+        <label style="margin-bottom:0">Instructor
+          <select x-model="dualInstructorId" style="margin-bottom:0">
+            <option value="">Supervised solo / No instructor</option>
+            <template x-for="inst in (state.instructors || [])" :key="'inst_' + inst.id">
+              <option :value="inst.id" x-text="inst.display_name"></option>
+            </template>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+
   <label style="margin-bottom:.6rem">Flight Notes <small>(Optional)</small>
     <input type="text" x-model="flightNotes" placeholder="e.g. Maiden flight, breezy, trim adjusted" style="margin-bottom:0" />
   </label>
 
   <div style="margin:.75rem 0;padding:.65rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
     <small style="color:var(--pico-muted-color);display:block;margin-bottom:.45rem"><strong>Landing &amp; Battery Readings (Optional)</strong></small>
-    <div class="grid">
+    <div class="telemetry-grid">
       <label>Final Pack Voltage (V)
-        <input type="number" step="0.01" x-model.number="telemetryVoltage" placeholder="e.g. 15.10" style="margin-bottom:.2rem" />
-        <small x-show="flightVoltageText()" x-text="flightVoltageText()"></small>
+        <input type="number" step="0.01" min="0" x-model="telemetryVoltage" placeholder="e.g. 15.10" />
+        <small class="telemetry-per-cell" x-show="flightVoltageText()" x-text="flightVoltageText()"></small>
+      </label>
+      <label>Final % (0–100)
+        <input type="number" min="0" max="100" step="1" x-model="telemetryFinalSocPct" :placeholder="finalSocPlaceholder()" />
       </label>
       <label>mAh Used
-        <input type="number" x-model.number="telemetryMahUsed" placeholder="e.g. 1650" style="margin-bottom:.2rem" />
-        <small x-show="flightMahText()" x-text="flightMahText()"></small>
-        <small x-show="!telemetryMahUsed && estimatedMahText()" style="color:#7dd3fc" x-text="estimatedMahText()"></small>
-      </label>
-      <label>Lowest/Avg Cell IR (mΩ)
-        <input type="number" step="0.1" x-model="flightCellIr" placeholder="e.g. 4.2" style="margin-bottom:0" />
+        <input type="number" min="0" step="1" x-model="telemetryMahUsed" :placeholder="mahUsedPlaceholder()" />
       </label>
     </div>
+    <div class="telemetry-summary" x-show="telemetrySummaryText()" x-text="telemetrySummaryText()"></div>
+    <label style="margin-top:.55rem;margin-bottom:0;font-size:.84rem">Lowest/Avg Cell IR (mΩ)
+      <input type="number" step="0.1" min="0" x-model="flightCellIr" placeholder="e.g. 4.2" style="margin-top:.25rem;margin-bottom:0" />
+    </label>
   </div>
 
   <button type="button" class="hero-btn btn-green" style="margin-top:.25rem" @click="executeFlight(null, '')">
@@ -275,7 +316,7 @@
   <div class="flex-row" style="margin-top:.75rem">
     <select x-model="manualBatchId" style="margin:0">
       <option value="">+ Add another pack for parallel charge...</option>
-      <template x-for="b in state.batteries" :key="b.id">
+      <template x-for="b in activeBatteries()" :key="b.id">
         <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.chemistry || 'LiPo'} · ${b.status})`"></option>
       </template>
     </select>

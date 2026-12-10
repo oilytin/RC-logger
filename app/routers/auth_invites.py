@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from app.auth import get_current_user, require_admin, set_session_cookie
 from app.config import APP_BASE_URL
 from app.db import get_db, hash_token, now_iso
-from app.schemas import InvitePayload, JoinPayload
+from app.schemas import ClearLogsPayload, InvitePayload, JoinPayload
 
 router = APIRouter()
 
@@ -96,7 +96,7 @@ def revoke_session(session_prefix: str, user=Depends(get_current_user)):
 
 @router.post("/api/invites")
 def create_invite(payload: InvitePayload, admin=Depends(require_admin)):
-    role = "admin" if payload.role == "admin" else "member"
+    role = payload.role if payload.role in ("member", "instructor", "admin") else "member"
     raw_token = secrets.token_urlsafe(20)
     with get_db() as db:
         db.execute(
@@ -138,3 +138,45 @@ def cancel_invite(token_hash: str, admin=Depends(require_admin)):
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Pending invite not found")
     return {"ok": True}
+
+
+@router.post("/api/account/clear-logs")
+def clear_account_logs(payload: ClearLogsPayload, user=Depends(get_current_user)):
+    """Atomically clear personal non-dual logs, unlink trainee attribution, and reset personal batteries."""
+    if payload.confirm != "RESET":
+        raise HTTPException(status_code=400, detail="Confirmation must equal 'RESET'")
+    uid = user["id"]
+    ts = now_iso()
+    with get_db() as db:
+        db.execute("BEGIN")
+        try:
+            del_cur = db.execute(
+                "DELETE FROM logs WHERE logged_by_user_id = ? AND is_dual = 0",
+                (uid,),
+            )
+            unlink_cur = db.execute(
+                "UPDATE logs SET trainee_id = NULL WHERE trainee_id = ?",
+                (uid,),
+            )
+            bat_cur = db.execute(
+                """
+                UPDATE batteries
+                SET cycle_count = 0,
+                    status = 'READY',
+                    active_fault = '',
+                    flights_since_charge = 0,
+                    status_updated_at = ?
+                WHERE owner_id = ? AND is_club_asset = 0
+                """,
+                (ts, uid),
+            )
+            db.execute("COMMIT")
+        except Exception:
+            db.execute("ROLLBACK")
+            raise
+    return {
+        "ok": True,
+        "logs_deleted": del_cur.rowcount,
+        "training_unlinked": unlink_cur.rowcount,
+        "batteries_reset": bat_cur.rowcount,
+    }

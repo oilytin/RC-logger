@@ -10,6 +10,7 @@ from app.routers import (
     flights,
     media_export,
     pages,
+    training,
 )
 
 app = FastAPI(title=f"{CLUB_NAME} RC Logger")
@@ -27,4 +28,5 @@ app.include_router(admin.router)
 app.include_router(flights.router)
 app.include_router(fleet.router)
 app.include_router(media_export.router)
+app.include_router(training.router)
 app.include_router(pages.router)

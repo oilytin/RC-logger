@@ -95,10 +95,12 @@
   <p x-show="filteredLogs().length === 0" style="margin:.4rem 0"><small>No matching log entries.</small></p>
   <template x-for="l in filteredLogs()" :key="l.id">
     <div style="padding:.45rem 0;border-bottom:1px solid var(--pico-muted-border-color)">
-      <strong x-text="l.event_type"></strong> ·
+      <strong x-text="l.event_type"></strong>
+      <span class="pill" style="font-size:.68rem;background:#0f766e" x-show="l.is_dual">TRAINING</span> ·
       <span x-text="l.bat_code || ''"></span>
       <span x-text="l.model_name ? '→ ' + l.model_name : ''"></span>
       <span x-text="l.flight_mins ? `(${l.flight_mins}m)` : ''"></span>
+      <span x-show="l.is_dual && (l.trainee_label || l.trainee_name)" x-text="`· Trainee: ${l.trainee_label || l.trainee_name}${l.instructor_name ? ' (Inst: ' + l.instructor_name + ')' : ''}`"></span>
       <span x-show="l.end_voltage" x-text="`· ${l.end_voltage}V (${l.per_cell_voltage}V/c)`"></span>
       <span x-show="l.mah_used" x-text="`· ${l.mah_used}mAh (${l.capacity_pct}%)`"></span>
       <span x-show="l.mah_replaced" x-text="`· +${l.mah_replaced}mAh (${l.capacity_pct}%)`"></span><br>
@@ -166,18 +168,62 @@
 
 <!-- ── Export & Privacy ──────────────────────────────── -->
 <article x-show="accountSubTab === 'privacy'" x-cloak>
+  <strong>BMFA Fixed-Wing 'A' Certificate Training</strong>
+  <p style="margin-bottom:.5rem"><small style="color:var(--pico-muted-color)">Privacy-by-default opt-in for club training sign-offs, training flights, and pre-flight briefings.</small></p>
+  <label style="display:flex;align-items:center;gap:.6rem;margin:0;cursor:pointer">
+    <input
+      type="checkbox"
+      role="switch"
+      :checked="Boolean(state.user?.in_training)"
+      @change="toggleTrainingOptIn($event.target.checked)"
+      style="margin:0"
+    />
+    <span>
+      <strong x-text="state.user?.in_training ? 'Enrolled in BMFA Training Tracking' : 'Opt in to BMFA Training Tracking'"></strong><br>
+      <small style="color:var(--pico-muted-color)">When enabled, club instructors can attribute training flights to you and sign off A(a)–A(l) milestones.</small>
+    </span>
+  </label>
+</article>
+
+<article x-show="accountSubTab === 'privacy'" x-cloak>
   <strong>Data &amp; Privacy (UK GDPR)</strong>
   <p><small><a href="/about">About, Credits &amp; Privacy Notice</a> · Export your logbook or restore a previously downloaded <code>rc-account-export.json</code> backup.</small></p>
   <div class="grid">
     <a href="/api/export/csv" role="button" class="outline">Export CSV</a>
     <a href="/api/export/json" role="button" class="outline">Export JSON</a>
   </div>
-  <div class="grid" style="margin-top:.5rem">
-    <label role="button" class="outline" style="margin:0;text-align:center;cursor:pointer">
+  <div style="margin-top:.5rem">
+    <label role="button" class="outline" style="margin:0;width:100%;text-align:center;cursor:pointer">
       Restore Old JSON Backup
       <input type="file" accept=".json,application/json" style="display:none" @change="importMyBackup($event)" />
     </label>
-    <button class="outline" style="border-color:#dc2626;color:#dc2626;margin:0" @click="deleteAccount()">Delete Account</button>
+  </div>
+</article>
+
+<article x-show="accountSubTab === 'privacy'" x-cloak style="border:1px solid #dc2626">
+  <strong style="color:#fca5a5">Danger Zone</strong>
+
+  <!-- Tier 1: Clear Flight & Cycle Logs Only -->
+  <div style="padding:.6rem 0;border-bottom:1px solid var(--pico-muted-border-color)">
+    <strong>Clear Flight &amp; Cycle Logs Only</strong>
+    <p style="margin:.25rem 0 .5rem"><small style="color:var(--pico-muted-color)">Downloads a pre-reset JSON backup automatically, then clears your personal non-training logs and resets your personal battery cycle counts to 0 (<code>READY</code>). Your account, models, batteries, transmitters, flying sites, and instructor training records remain intact.</small></p>
+    <button type="button" class="outline" style="border-color:#d97706;color:#fcd34d;margin:0" x-show="!showClearLogsConfirm" :disabled="clearLogsBusy" @click="startClearLogsFlow()" x-text="clearLogsBusy ? 'Preparing Backup...' : 'Clear Flight & Cycle Logs Only'"></button>
+    <div x-show="showClearLogsConfirm" x-cloak class="alert-due" style="margin-top:.5rem">
+      <strong>Backup downloaded — confirm log reset</strong>
+      <p style="margin:.25rem 0 .45rem"><small>Type <code>RESET</code> below to permanently clear your personal flight &amp; battery logs and reset personal pack cycle counts.</small></p>
+      <input type="text" x-model="clearLogsConfirmText" placeholder="Type RESET to confirm" autocomplete="off" style="margin-bottom:.45rem" />
+      <div class="grid">
+        <button type="button" class="outline" style="margin:0" @click="cancelClearLogsFlow()">Cancel</button>
+        <button type="button" class="btn-amber" style="margin:0" :disabled="clearLogsBusy || clearLogsConfirmText.trim() !== 'RESET'" @click="confirmClearLogs()" x-text="clearLogsBusy ? 'Clearing...' : 'Confirm Log Reset'"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tier 2: Delete Account & All Data -->
+  <div style="padding-top:.6rem">
+    <strong>Delete Account &amp; All Data</strong>
+    <p style="margin:.25rem 0 .5rem"><small style="color:var(--pico-muted-color)">Permanently erase your account, sessions, models, batteries, transmitters, flying sites, logs, and uploaded photos. This cannot be undone.</small></p>
+    <button type="button" class="outline" style="border-color:#dc2626;color:#dc2626;margin:0" @click="deleteAccount()">Delete Account &amp; All Data</button>
   </div>
 </article>
 

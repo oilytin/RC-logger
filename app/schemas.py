@@ -1,6 +1,22 @@
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+BMFA_A_MILESTONE_KEYS = frozenset({
+    "a_preflight",
+    "b_takeoff",
+    "c_circuit",
+    "d_figure_eight",
+    "e_low_pass",
+    "f_overshoot",
+    "g_deadstick",
+    "h_approach",
+    "i_landing",
+    "j_disarm",
+    "k_postflight",
+    "l_rules_qa",
+})
 
 
 # --- Request Payloads ---
@@ -14,7 +30,7 @@ class SupportPayload(BaseModel):
 
 
 class RoleUpdatePayload(BaseModel):
-    role: Literal["member", "admin"]
+    role: Literal["member", "instructor", "admin"]
 
 
 class LogPayload(BaseModel):
@@ -26,6 +42,7 @@ class LogPayload(BaseModel):
     location_name: str = ""
     flight_mins: int = 0
     end_voltage: Optional[float] = None
+    final_soc_pct: Optional[int] = Field(default=None, ge=0, le=100)
     mah_used: Optional[int] = None
     mah_estimated: Optional[bool] = False
     mah_replaced: Optional[int] = None
@@ -36,10 +53,16 @@ class LogPayload(BaseModel):
     photo_path: Optional[str] = None
     notes: str = ""
     timestamp: Optional[str] = None
+    is_dual: bool = False
+    instructor_id: Optional[str] = None
+    trainee_id: Optional[str] = None
+    trainee_label: str = ""
+    training_session_id: Optional[str] = None
 
 
 class TelemetryUpdatePayload(BaseModel):
     end_voltage: Optional[float] = None
+    final_soc_pct: Optional[int] = Field(default=None, ge=0, le=100)
     mah_used: Optional[int] = None
     notes: Optional[str] = None
 
@@ -112,8 +135,29 @@ class LocationPayload(BaseModel):
     longitude: float
     radius_meters: int = 400
     site_type: str = "Outdoor"
-    is_club_asset: bool = True
+    is_club_asset: Optional[bool] = False
     notes: str = ""
+
+
+class LocationUpdatePayload(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    radius_m: Optional[int] = Field(default=None, ge=50, le=10000)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    radius_meters: Optional[int] = Field(default=None, ge=50, le=10000)
+    site_type: Optional[str] = Field(default=None, max_length=40)
+    notes: Optional[str] = Field(default=None, max_length=500)
+    is_club_asset: Optional[bool] = None
+
+
+class RetireAssetPayload(BaseModel):
+    retire_reason: str = Field(default="", max_length=200)
+
+
+class ClearLogsPayload(BaseModel):
+    confirm: str
 
 
 class MaintenanceRulePayload(BaseModel):
@@ -136,7 +180,31 @@ class MaintenanceLogPayload(BaseModel):
 
 class InvitePayload(BaseModel):
     label: str = ""
-    role: str = "member"
+    role: Literal["member", "instructor", "admin"] = "member"
+
+
+class TrainingOptInPayload(BaseModel):
+    in_training: bool
+
+
+class TrainingSessionCreatePayload(BaseModel):
+    trainee_id: str = Field(min_length=1, max_length=64)
+    session_date: Optional[str] = Field(default=None, max_length=20)
+    location_name: str = Field(default="", max_length=100)
+    model_id: Optional[str] = Field(default=None, max_length=64)
+    flight_count: Optional[int] = Field(default=None, ge=0, le=100)
+    milestones: Dict[str, int] = Field(default_factory=dict)
+    notes: str = Field(default="", max_length=2000)
+
+    @field_validator("milestones")
+    @classmethod
+    def validate_milestones(cls, v: Dict[str, int]) -> Dict[str, int]:
+        for key, rating in v.items():
+            if key not in BMFA_A_MILESTONE_KEYS:
+                raise ValueError(f"Unknown BMFA milestone key: {key}")
+            if isinstance(rating, bool) or rating not in (0, 1, 2):
+                raise ValueError(f"Milestone '{key}' rating must be 0, 1, or 2")
+        return v
 
 
 # --- Strict Pydantic Schemas for Safe JSON Backup Restoration ---

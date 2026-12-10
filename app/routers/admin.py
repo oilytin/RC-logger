@@ -44,7 +44,7 @@ def update_user_role(target_id: str, payload: RoleUpdatePayload, admin=Depends(r
         target = db.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="Member not found")
-        if target["role"] == "admin" and payload.role == "member":
+        if target["role"] == "admin" and payload.role != "admin":
             admin_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
             if admin_count <= 1:
                 raise HTTPException(status_code=400, detail="Cannot demote the last remaining administrator")

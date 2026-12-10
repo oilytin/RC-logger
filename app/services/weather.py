@@ -23,6 +23,7 @@ def fetch_site_weather(db: sqlite3.Connection, uid: str, location_name: str) -> 
         """
         SELECT id, latitude, longitude FROM locations
         WHERE (owner_id = ? OR is_club_asset = 1) AND LOWER(name) = LOWER(?)
+        ORDER BY archived ASC
         LIMIT 1
         """,
         (uid, loc_name),

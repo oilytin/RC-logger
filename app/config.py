@@ -17,3 +17,14 @@ PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
 
 CODE_RE = re.compile(r"^[BMT]\d{2,3}$", re.IGNORECASE)
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+
+DEFAULT_CLUB_SITE_NAME = os.getenv("DEFAULT_CLUB_SITE_NAME", "").strip()
+DEFAULT_CLUB_SITE_LAT = os.getenv("DEFAULT_CLUB_SITE_LAT", "").strip()
+DEFAULT_CLUB_SITE_LON = os.getenv("DEFAULT_CLUB_SITE_LON", "").strip()
+try:
+    DEFAULT_CLUB_SITE_RADIUS_M = int(os.getenv("DEFAULT_CLUB_SITE_RADIUS_M", "400") or 400)
+except ValueError:
+    DEFAULT_CLUB_SITE_RADIUS_M = 400
