@@ -3,6 +3,15 @@
   --pico-primary: #0284c7;
   --pico-primary-background: #0284c7;
   --pico-primary-hover: #0369a1;
+  --setup-note-heading: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --setup-note-heading: #fbbf24;
+  }
+}
+[data-theme="dark"] {
+  --setup-note-heading: #fbbf24;
 }
 
 body { padding-bottom: 5rem; }
@@ -29,6 +38,8 @@ body { padding-bottom: 5rem; }
 .READY { background: #14532d; color: #86efac; }
 .DISCHARGED { background: #78350f; color: #fcd34d; }
 .STORAGE { background: #0c4a6e; color: #7dd3fc; }
+.RETIRED { background: #334155; color: #cbd5e1; }
+.retired-card { opacity: 0.72; border: 1px dashed var(--pico-muted-border-color); }
 
 .thumb { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
 .pill { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; background: var(--pico-secondary-background); color: #fff; margin: 0.15rem; }
@@ -49,7 +60,7 @@ body { padding-bottom: 5rem; }
   padding: 0.4rem;
   z-index: 30;
 }
-.bottom-nav button { background: none; border: none; color: var(--pico-muted-color); margin: 0; padding: 0.4rem; font-size: 0.85rem; font-weight: 600; width: auto; }
+.bottom-nav button { background: none; border: none; color: var(--pico-muted-color); margin: 0; padding: 0.35rem 0.25rem; font-size: 0.78rem; font-weight: 600; width: auto; white-space: nowrap; }
 .bottom-nav button.active { color: var(--pico-primary); }
 
 /* ── Thumb-friendly Scan QR button ─────────────────────── */
@@ -163,4 +174,96 @@ details.pairing-toggle[open] summary { color: var(--pico-primary); }
   color: #fecaca;
   padding: 0.65rem 0.8rem;
   border-radius: 8px;
+}
+
+/* ── Model Setup & Startup Notes Card ──────────────────── */
+.setup-note-card {
+  margin-bottom: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.40);
+  border-left: 4px solid #f59e0b;
+  border-radius: 6px;
+}
+.setup-note-header {
+  color: var(--setup-note-heading);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.setup-note-body {
+  color: var(--pico-color);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  margin-top: 0.35rem;
+}
+
+/* ── Landing & Battery Readings Compact Grid ───────────── */
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.65rem;
+  align-items: start;
+}
+.telemetry-grid label {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  font-size: 0.84rem;
+}
+.telemetry-grid input {
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+.telemetry-per-cell {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--pico-muted-color);
+}
+.telemetry-summary {
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+  margin-top: 0.35rem;
+  line-height: 1.35;
+}
+
+/* ── BMFA 'A' Certificate Milestone Badges & 3-State Buttons */
+.ms-0 { background: #334155; color: #cbd5e1; }
+.ms-1 { background: #78350f; color: #fcd34d; }
+.ms-2 { background: #14532d; color: #86efac; }
+
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+}
+.seg-group button {
+  background: none;
+  border: 1px solid var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
+  border-radius: 6px;
+  padding: 0.35rem 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin: 0;
+  width: 100%;
+  white-space: nowrap;
+}
+.seg-group button.active.seg-0 {
+  background: #334155;
+  border-color: #64748b;
+  color: #f8fafc;
+}
+.seg-group button.active.seg-1 {
+  background: #b45309;
+  border-color: #f59e0b;
+  color: #fff;
+}
+.seg-group button.active.seg-2 {
+  background: #15803d;
+  border-color: #22c55e;
+  color: #fff;
 }

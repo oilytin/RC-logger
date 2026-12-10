@@ -4,6 +4,7 @@
     <input x-model="inviteLabel" placeholder="Member note (optional)" style="margin:0" />
     <select x-model="inviteRole" style="width:auto;margin:0">
       <option value="member">Member</option>
+      <option value="instructor">Instructor</option>
       <option value="admin">Admin</option>
     </select>
     <button style="width:auto;margin:0" @click="generateInvite()">Create Invite</button>
@@ -52,7 +53,7 @@
       <div class="flex-between">
         <div>
           <strong x-text="u.display_name"></strong>
-          <span class="pill" style="font-size:.7rem" :style="u.role === 'admin' ? 'background:#0284c7' : ''" x-text="(u.role || 'member').toUpperCase()"></span>
+          <span class="pill" style="font-size:.7rem" :style="u.role === 'admin' ? 'background:#0284c7' : (u.role === 'instructor' ? 'background:#0f766e' : '')" x-text="(u.role || 'member').toUpperCase()"></span>
           <span class="pill" style="font-size:.7rem;background:#78350f;color:#fcd34d" x-show="u.inactive_days >= 730">24m+ Inactive</span><br>
           <small x-text="`${u.model_count} models · ${u.battery_count} packs · ${u.log_count} logs · ${u.session_count} devices · Active ${u.inactive_days === 0 ? 'today' : u.inactive_days + 'd ago'}`"></small>
         </div>
@@ -60,7 +61,16 @@
 
       <div class="flex-row" style="flex-wrap:wrap;margin-top:.45rem">
         <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" @click="reissueUserLink(u)">Send Link</button>
-        <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" @click="toggleUserRole(u)" x-text="u.role === 'admin' ? 'Demote to Member' : 'Make Admin'"></button>
+        <select
+          aria-label="Member role"
+          style="width:auto;margin:0;padding:.25rem 1.8rem .25rem .55rem;font-size:.78rem"
+          :value="u.role || 'member'"
+          @change="updateUserRole(u, $event.target.value, $event.target)"
+        >
+          <option value="member">Member</option>
+          <option value="instructor">Instructor</option>
+          <option value="admin">Admin</option>
+        </select>
         <button class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem" x-show="u.session_count > 0" @click="revokeUserSessions(u)">Sign Out Devices</button>
         <label class="outline" role="button" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.78rem;cursor:pointer">
           Restore JSON

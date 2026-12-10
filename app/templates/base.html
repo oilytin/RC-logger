@@ -11,6 +11,7 @@
   <style>[x-cloak] { display: none !important; }</style>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
   <script src="/static/jsQR.js"></script>
+  <script src="/static/training.js"></script>
   <script src="/static/app.js"></script>
 </head>
 <body x-data="rcApp()">
@@ -75,16 +76,18 @@
       <div x-show="tab === 'scan'" x-cloak>{% include "_scan.html" %}</div>
       <div x-show="tab === 'fleet'" x-cloak>{% include "_fleet.html" %}</div>
       <div x-show="tab === 'maint'" x-cloak>{% include "_maint.html" %}</div>
+      <div x-show="tab === 'training' && state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak>{% include "_training.html" %}</div>
       <div x-show="tab === 'account'" x-cloak>{% include "_account.html" %}</div>
       <div x-show="tab === 'admin' && state.user?.role === 'admin'" x-cloak>{% include "_admin.html" %}</div>
     </div>
   </main>
 
   <nav class="bottom-nav" x-show="!joinToken && !needsAuth" x-cloak>
-    <button :class="tab === 'scan' && 'active'" @click="tab = 'scan'">Scan &amp; Log</button>
+    <button :class="tab === 'scan' && 'active'" @click="tab = 'scan'">Scan</button>
     <button :class="tab === 'fleet' && 'active'" @click="tab = 'fleet'">Fleet</button>
-    <button :class="tab === 'maint' && 'active'" @click="tab = 'maint'">Maintenance</button>
-    <button :class="tab === 'account' && 'active'" @click="tab = 'account'">Logs &amp; Account</button>
+    <button :class="tab === 'maint' && 'active'" @click="tab = 'maint'">Maint</button>
+    <button x-show="state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak :class="tab === 'training' && 'active'" @click="tab = 'training'">Training</button>
+    <button :class="tab === 'account' && 'active'" @click="tab = 'account'">Account</button>
     <button x-show="state.user?.role === 'admin'" x-cloak :class="tab === 'admin' && 'active'" @click="tab = 'admin'">⚙ Admin</button>
   </nav>
 

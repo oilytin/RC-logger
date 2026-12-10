@@ -1,0 +1,195 @@
+<!-- Personal Progress (Visible when member opts in) -->
+<template x-if="trainingOverview.in_training && trainingOverview.my_progress">
+  <div>
+    <article>
+      <div class="flex-between" style="margin-bottom:.45rem">
+        <strong>My 'A' Certificate Progress</strong>
+        <span class="badge READY" x-text="`${trainingOverview.my_progress.proficient_count} / ${trainingOverview.my_progress.total_milestones} Proficient`"></span>
+      </div>
+      <progress :value="trainingOverview.my_progress.proficient_count" :max="trainingOverview.my_progress.total_milestones || 12" style="margin-bottom:.45rem"></progress>
+      <small style="color:var(--pico-muted-color)" x-text="`${trainingOverview.my_progress.dual_flight_count} training flight${trainingOverview.my_progress.dual_flight_count === 1 ? '' : 's'} logged · ${trainingOverview.my_progress.sessions.length} instructor sign-off${trainingOverview.my_progress.sessions.length === 1 ? '' : 's'}`"></small>
+    </article>
+
+    <!-- AI Pre-Flight Briefing Card -->
+    <article>
+      <div class="flex-between" style="margin-bottom:.4rem">
+        <strong>AI Pre-Flight Briefing</strong>
+        <small style="color:var(--pico-muted-color)" x-show="trainingOverview.my_progress.trainee?.ai_briefing_updated_at" x-text="'Updated ' + formatAge(trainingOverview.my_progress.trainee.ai_briefing_updated_at)"></small>
+      </div>
+      <template x-if="briefingLines(trainingOverview.my_progress.trainee?.ai_briefing_text).length > 0">
+        <ul style="margin:.25rem 0 0 1.1rem;padding:0;font-size:.9rem">
+          <template x-for="(line, idx) in briefingLines(trainingOverview.my_progress.trainee?.ai_briefing_text)" :key="'myb_' + idx">
+            <li style="margin-bottom:.3rem" x-text="line"></li>
+          </template>
+        </ul>
+      </template>
+      <p x-show="briefingLines(trainingOverview.my_progress.trainee?.ai_briefing_text).length === 0" style="margin:.25rem 0 0">
+        <small style="color:var(--pico-muted-color)">Your personalised pre-flight briefing will appear here once an instructor records a training session sign-off.</small>
+      </p>
+    </article>
+
+    <!-- A(a)–A(l) Milestone Checklist -->
+    <article>
+      <strong style="display:block;margin-bottom:.5rem">BMFA 'A' Test Milestones — A(a) to A(l)</strong>
+      <template x-for="m in trainingOverview.milestones" :key="'myms_' + m.key">
+        <div class="flex-between" style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color);gap:.5rem">
+          <div>
+            <strong style="font-size:.86rem" x-text="m.code"></strong>
+            <small x-text="' ' + m.label"></small>
+          </div>
+          <span
+            class="badge"
+            :class="milestoneBadgeClass(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
+            style="white-space:nowrap"
+            x-text="milestoneRatingLabel(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
+          ></span>
+        </div>
+      </template>
+    </article>
+
+    <!-- Instructor Sign-Off History -->
+    <article>
+      <strong style="display:block;margin-bottom:.45rem">Instructor Sign-Off History</strong>
+      <p x-show="!(trainingOverview.my_progress.sessions?.length)" style="margin:.25rem 0 0">
+        <small style="color:var(--pico-muted-color)">No instructor sign-offs recorded yet.</small>
+      </p>
+      <template x-for="s in (trainingOverview.my_progress.sessions || [])" :key="s.id">
+        <div style="padding:.55rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="flex-between">
+            <strong style="font-size:.9rem" x-text="s.session_date"></strong>
+            <small style="color:var(--pico-muted-color)" x-text="`${s.flight_count || 0} flight${s.flight_count === 1 ? '' : 's'}${s.instructor_name ? ' · ' + s.instructor_name : ''}`"></small>
+          </div>
+          <small style="color:var(--pico-muted-color)" x-show="s.model_name || s.location_name" x-text="[s.model_code ? `${s.model_code} ${s.model_name}` : s.model_name, s.location_name].filter(Boolean).join(' · ')"></small>
+          <div x-show="sessionMilestoneSummary(s)" style="margin-top:.2rem">
+            <small style="color:#7dd3fc" x-text="sessionMilestoneSummary(s)"></small>
+          </div>
+          <div x-show="s.notes" style="margin-top:.25rem">
+            <small x-text="s.notes"></small>
+          </div>
+        </div>
+      </template>
+    </article>
+  </div>
+</template>
+
+<!-- ── Instructor & Admin Workbench ─────────────────────── -->
+<template x-if="isStaffRole()">
+  <div>
+    <article>
+      <div class="flex-between" style="margin-bottom:.5rem">
+        <strong>Instructor Training Workbench</strong>
+        <span class="pill" style="font-size:.72rem" x-text="`${(trainingOverview.trainees || []).length} opted in`"></span>
+      </div>
+
+      <label style="margin-bottom:0">Select Opted-In Trainee
+        <select :value="selectedTraineeId" @change="selectTrainee($event.target.value)" style="margin-bottom:0">
+          <option value="">-- Choose a Trainee --</option>
+          <template x-for="t in (trainingOverview.trainees || [])" :key="t.id">
+            <option :value="t.id" x-text="`${t.display_name} — ${t.proficient_count}/${t.total_milestones} Proficient (${t.dual_flight_count} training)`"></option>
+          </template>
+        </select>
+      </label>
+      <p x-show="!(trainingOverview.trainees || []).length" style="margin:.45rem 0 0">
+        <small style="color:var(--pico-muted-color)">No members have opted in to BMFA training tracking yet. Ask your trainee to enable the BMFA training opt-in switch under Account &rarr; Export &amp; Privacy on their own device.</small>
+      </p>
+    </article>
+
+    <template x-if="selectedTraineeDetail">
+      <div>
+        <!-- Trainee AI Pre-Flight Briefing Panel -->
+        <article>
+          <div style="margin-bottom:.35rem">
+            <strong x-text="selectedTraineeDetail.trainee.display_name + ' — Pre-Flight Briefing'"></strong><br>
+            <small style="color:var(--pico-muted-color)" x-text="`${selectedTraineeDetail.proficient_count} / ${selectedTraineeDetail.total_milestones} Proficient · ${selectedTraineeDetail.dual_flight_count} training flights`"></small>
+          </div>
+          <small style="display:block;color:var(--pico-muted-color)" x-show="selectedTraineeDetail.trainee.ai_briefing_updated_at" x-text="'Last generated ' + formatAge(selectedTraineeDetail.trainee.ai_briefing_updated_at)"></small>
+
+          <div style="margin-top:0.5rem">
+            <template x-if="briefingLines(selectedTraineeDetail.trainee.ai_briefing_text).length > 0">
+              <ul style="margin:0 0 0 1.1rem;padding:0;font-size:.9rem">
+                <template x-for="(line, idx) in briefingLines(selectedTraineeDetail.trainee.ai_briefing_text)" :key="'trb_' + idx">
+                  <li style="margin-bottom:.3rem" x-text="line"></li>
+                </template>
+              </ul>
+            </template>
+            <p x-show="briefingLines(selectedTraineeDetail.trainee.ai_briefing_text).length === 0" style="margin:0">
+              <small style="color:var(--pico-muted-color)">No AI briefing generated yet. Save a sign-off below to generate one via local Ollama.</small>
+            </p>
+          </div>
+        </article>
+
+        <!-- End-of-Session Sign-Off Form -->
+        <article>
+          <div class="flex-between" style="margin-bottom:.5rem">
+            <strong>End-of-Session Sign-Off</strong>
+            <span class="pill" style="font-size:.72rem;background:#0369a1" x-show="selectedTraineeDetail.unlinked_dual_flights_today > 0" x-text="`${selectedTraineeDetail.unlinked_dual_flights_today} unlinked training flight${selectedTraineeDetail.unlinked_dual_flights_today === 1 ? '' : 's'} today`"></span>
+          </div>
+
+          <div class="grid">
+            <label>Session Date
+              <input type="date" x-model="sessionForm.session_date" />
+            </label>
+            <label>Training Flights
+              <input type="number" min="0" max="100" x-model.number="sessionForm.flight_count" />
+            </label>
+          </div>
+
+          <div class="grid">
+            <label>Flying Site
+              <input type="text" x-model="sessionForm.location_name" placeholder="e.g. Main Strip" />
+            </label>
+            <label>Trainer / Model <small>(Optional)</small>
+              <select x-model="sessionForm.model_id">
+                <option value="">-- Auto / Unlisted --</option>
+                <template x-for="m in activeModels()" :key="'tsm_' + m.id">
+                  <option :value="m.id" x-text="`${m.short_code} — ${m.name}`"></option>
+                </template>
+              </select>
+            </label>
+          </div>
+
+          <small style="display:block;color:var(--pico-muted-color);margin-bottom:.45rem"><strong>BMFA 'A' Milestones — Tap to rate progress:</strong></small>
+          <template x-for="m in (selectedTraineeDetail.milestones || trainingOverview.milestones)" :key="'sign_' + m.key">
+            <div style="padding:.5rem 0;border-top:1px solid var(--pico-muted-border-color)">
+              <div style="margin-bottom:.35rem">
+                <strong style="font-size:.86rem" x-text="m.code"></strong>
+                <small x-text="' ' + m.label"></small>
+              </div>
+              <div class="seg-group">
+                <button type="button" :class="(sessionForm.milestones[m.key] || 0) === 0 && 'active seg-0'" @click="setMilestoneRating(m.key, 0)">Not Covered</button>
+                <button type="button" :class="sessionForm.milestones[m.key] === 1 && 'active seg-1'" @click="setMilestoneRating(m.key, 1)">Practising</button>
+                <button type="button" :class="sessionForm.milestones[m.key] === 2 && 'active seg-2'" @click="setMilestoneRating(m.key, 2)">Proficient</button>
+              </div>
+            </div>
+          </template>
+
+          <label style="margin-top:.75rem">Instructor Session Notes
+            <textarea rows="3" x-model="sessionForm.notes" placeholder="e.g. Smooth circuits in light crosswind; practise dead-stick approaches next visit."></textarea>
+          </label>
+
+          <button type="button" class="hero-btn btn-green" :disabled="sessionSaving" @click="submitTrainingSession()" x-text="sessionSaving ? 'Saving Sign-Off...' : 'Save Session Sign-Off'"></button>
+        </article>
+
+        <!-- Trainee Recent Sign-Off History -->
+        <article>
+          <strong style="display:block;margin-bottom:.45rem" x-text="selectedTraineeDetail.trainee.display_name + ' — Sign-Off History'"></strong>
+          <p x-show="!(selectedTraineeDetail.sessions?.length)" style="margin:.25rem 0 0">
+            <small style="color:var(--pico-muted-color)">No previous sessions logged for this trainee.</small>
+          </p>
+          <template x-for="s in (selectedTraineeDetail.sessions || [])" :key="'th_' + s.id">
+            <div style="padding:.5rem 0;border-top:1px solid var(--pico-muted-border-color)">
+              <div class="flex-between">
+                <strong style="font-size:.88rem" x-text="s.session_date"></strong>
+                <small style="color:var(--pico-muted-color)" x-text="`${s.flight_count || 0} flight${s.flight_count === 1 ? '' : 's'}${s.instructor_name ? ' · ' + s.instructor_name : ''}`"></small>
+              </div>
+              <div x-show="sessionMilestoneSummary(s)" style="margin-top:.15rem">
+                <small style="color:#7dd3fc" x-text="sessionMilestoneSummary(s)"></small>
+              </div>
+              <div x-show="s.notes" style="margin-top:.2rem"><small x-text="s.notes"></small></div>
+            </div>
+          </template>
+        </article>
+      </div>
+    </template>
+  </div>
+</template>

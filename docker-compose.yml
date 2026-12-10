@@ -9,5 +9,23 @@ services:
       APP_BASE_URL: "${APP_BASE_URL:-http://localhost:8095}"
       CLUB_NAME: "${CLUB_NAME:-RC Flying Club}"
       DATA_DIR: "${DATA_DIR:-/data}"
+      OLLAMA_URL: "${OLLAMA_URL:-http://ollama:11434}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
+      DEFAULT_CLUB_SITE_NAME: "${DEFAULT_CLUB_SITE_NAME:-}"
+      DEFAULT_CLUB_SITE_LAT: "${DEFAULT_CLUB_SITE_LAT:-}"
+      DEFAULT_CLUB_SITE_LON: "${DEFAULT_CLUB_SITE_LON:-}"
+      DEFAULT_CLUB_SITE_RADIUS_M: "${DEFAULT_CLUB_SITE_RADIUS_M:-400}"
     volumes:
       - ./data:/data
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    mem_limit: 3g
+    environment:
+      OLLAMA_KEEP_ALIVE: "2m"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ./data/ollama:/root/.ollama
