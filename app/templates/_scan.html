@@ -74,11 +74,25 @@
 <!-- Active Fault Alerts for Selected / Scanned Assets -->
 <template x-for="f in selectedFaultyAssets()" :key="'fault_' + f.type + '_' + f.id">
   <div class="alert-danger flex-between" style="margin-bottom:.75rem;gap:.5rem;align-items:center">
-    <div>
+    <div style="flex:1;min-width:0">
       <strong x-text="'FAULT — ' + f.label"></strong><br>
       <small x-text="f.fault"></small>
     </div>
-    <button type="button" class="outline" style="width:auto;margin:0;padding:.3rem .65rem;font-size:.8rem;border-color:#fca5a5;color:#fee2e2;white-space:nowrap" @click="clearAssetFault(f.type, f.id)">Mark Repaired</button>
+    <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" @click="clearAssetFault(f.type, f.id)">Mark Repaired</button>
+  </div>
+</template>
+
+<!-- Due / Overdue Maintenance Alerts for Selected / Scanned Assets -->
+<template x-for="mr in selectedDueMaintenanceRules()" :key="'due_' + mr.id">
+  <div class="alert-due flex-between" style="margin-top:0;margin-bottom:.75rem;gap:.5rem;align-items:center">
+    <div style="flex:1;min-width:0">
+      <strong x-text="'SERVICE DUE — ' + mr.asset_label"></strong><br>
+      <small x-text="mr.title + (mr.due_reason ? ' (' + mr.due_reason + ')' : '')"></small>
+    </div>
+    <div class="flex-row" style="gap:.35rem;flex-shrink:0">
+      <button type="button" class="outline fleet-action-btn" style="border-color:#fde68a;color:#fef3c7" @click="markRuleDone(mr.id)">Mark Done</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#f59e0b;color:#fde68a" x-show="scanIntent !== 'maintenance'" @click="setScanIntent('maintenance')">Service</button>
+    </div>
   </div>
 </template>
 
@@ -330,6 +344,21 @@
     <strong>Log Maintenance</strong>
     <span class="pill" x-text="quickTargetAsset()?.label || ''"></span>
   </div>
+
+  <!-- Scheduled Checks for Scanned Asset -->
+  <div x-show="targetAssetRules().length > 0" style="margin-bottom:.75rem">
+    <small style="display:block;color:var(--pico-muted-color);margin-bottom:.3rem"><strong>Scheduled Checks</strong></small>
+    <template x-for="r in targetAssetRules()" :key="'qm_' + r.id">
+      <div class="asset-maint-row">
+        <div style="flex:1;min-width:0">
+          <strong style="font-size:.86rem" x-text="r.title"></strong>
+          <span class="badge" :class="r.is_due ? 'badge-due' : (r.is_near_due ? 'badge-near-due' : 'badge-maint-ok')" style="margin-left:.3rem" x-show="r.progress_label" x-text="r.is_due ? 'Service due · ' + r.progress_label : r.progress_label"></span>
+        </div>
+        <button type="button" class="outline fleet-action-btn" @click="markRuleDone(r.id)">Mark Done</button>
+      </div>
+    </template>
+  </div>
+
   <label>Category
     <select x-model="quickMaint.category">
       <option>Airframe</option>

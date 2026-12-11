@@ -1,0 +1,3 @@
+theme: minima
+title: RC Flight & Battery Logger
+description: Self-hosted PWA for RC pilots and flying clubs to track models, batteries, flight logs, telemetry, and QR labels.

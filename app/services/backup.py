@@ -160,10 +160,10 @@ def restore_backup_for_user(db, target_user_id: str, raw_bytes: bytes) -> dict:
         imported_rules += 1
         db.execute(
             """
-            INSERT INTO maintenance_rules (id, owner_id, asset_type, asset_id, title, interval_flights, interval_days, last_done_at, last_done_flights)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO maintenance_rules (id, owner_id, asset_type, asset_id, title, interval_flights, interval_hours, interval_days, last_done_at, last_done_flights, last_done_hours)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (new_rule_id, target_user_id, r.asset_type, mapped_asset, r.title.strip(), r.interval_flights, r.interval_days, r.last_done_at or now_iso(), r.last_done_flights),
+            (new_rule_id, target_user_id, r.asset_type, mapped_asset, r.title.strip(), r.interval_flights, r.interval_hours, r.interval_days, r.last_done_at or now_iso(), r.last_done_flights, r.last_done_hours),
         )
 
     imported_mlogs = 0

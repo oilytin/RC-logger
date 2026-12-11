@@ -263,6 +263,9 @@ def init_db():
 
         add_col(db, "locations", "archived INTEGER NOT NULL DEFAULT 0")
 
+        add_col(db, "maintenance_rules", "interval_hours REAL")
+        add_col(db, "maintenance_rules", "last_done_hours REAL NOT NULL DEFAULT 0")
+
         db.execute("UPDATE batteries SET status = 'DISCHARGED' WHERE status = 'FLOWN'")
 
         admin_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]

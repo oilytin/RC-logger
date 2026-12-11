@@ -164,8 +164,9 @@ class MaintenanceRulePayload(BaseModel):
     asset_type: str
     asset_id: str
     title: str
-    interval_flights: Optional[int] = None
-    interval_days: Optional[int] = None
+    interval_flights: Optional[int] = Field(default=None, ge=1, le=10000)
+    interval_hours: Optional[float] = Field(default=None, gt=0, le=10000)
+    interval_days: Optional[int] = Field(default=None, ge=1, le=3650)
 
 
 class MaintenanceLogPayload(BaseModel):
@@ -304,9 +305,11 @@ class ImportMaintRule(BaseModel):
     asset_id: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=150)
     interval_flights: Optional[int] = Field(default=None, ge=1, le=10000)
+    interval_hours: Optional[float] = Field(default=None, gt=0, le=10000)
     interval_days: Optional[int] = Field(default=None, ge=1, le=3650)
     last_done_at: Optional[str] = Field(default=None, max_length=40)
     last_done_flights: int = Field(default=0, ge=0, le=100000)
+    last_done_hours: float = Field(default=0.0, ge=0, le=100000)
 
 
 class ImportMaintLog(BaseModel):

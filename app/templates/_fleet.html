@@ -1,23 +1,19 @@
-<div class="flex-between" style="margin-bottom:.75rem;padding:.45rem .65rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
-  <label style="display:flex;align-items:center;gap:.5rem;margin:0;font-size:.85rem;cursor:pointer">
-    <input type="checkbox" role="switch" x-model="showRetired" style="margin:0" />
-    <span>Show Retired</span>
-  </label>
-  <small style="color:var(--pico-muted-color)" x-text="retiredFleetCount() > 0 ? retiredFleetCount() + ' retired' : 'No retired items'"></small>
-</div>
-
-<div class="flex-between" style="margin-bottom:.5rem">
-  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.batteries = !fleetSections.batteries">
+<div class="fleet-section-header" style="margin-bottom:.5rem">
+  <div class="fleet-section-toggle" @click="fleetSections.batteries = !fleetSections.batteries">
     <strong x-text="(fleetSections.batteries ? '▾ ' : '▸ ') + 'Batteries (' + (showRetired ? state.batteries.length : activeBatteries().length) + ')'"></strong>
     <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('batteries') > 0" x-text="fleetFaultCount('batteries') + ' Fault'"></span>
+    <span class="badge badge-due" x-show="fleetDueCount('batteries') > 0" x-text="fleetDueCount('batteries') + ' Due'"></span>
     <span class="badge DISCHARGED" x-show="fleetDischargedCount() > 0" x-text="fleetDischargedCount() + ' Discharged'"></span>
   </div>
-  <button class="outline" style="width:auto;margin:0" @click="resetBatForm(); showAddBattery = !showAddBattery; fleetSections.batteries = true" x-text="showAddBattery ? 'Cancel' : '+ Battery'"></button>
+  <button type="button" class="outline fleet-add-btn" @click="resetBatForm(); showAddBattery = !showAddBattery; fleetSections.batteries = true" x-text="showAddBattery ? 'Cancel' : '+ Battery'"></button>
 </div>
 <div x-show="fleetSections.batteries">
-<article x-show="showAddBattery">
-  <strong x-text="newBat.id ? 'Edit Battery ' + newBat.short_code : 'Add New Battery'"></strong>
-  <div class="grid" style="margin-top:.5rem">
+<article x-show="showAddBattery" x-ref="batEditCard">
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong x-text="newBat.id ? 'Edit Battery ' + newBat.short_code : 'Add New Battery'"></strong>
+    <button type="button" class="outline fleet-action-btn" @click="showAddBattery = false">Cancel</button>
+  </div>
+  <div class="grid">
     <label>QR Code <input x-model="newBat.short_code" placeholder="B01" /></label>
     <label>Pack Role
       <select x-model="newBat.pack_role">
@@ -78,7 +74,71 @@
     <input type="checkbox" x-model="newBat.is_club_asset" style="margin:0" />
     <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
   </label>
-  <button @click="if (await saveAsset('batteries', newBat)) showAddBattery = false">Save Battery</button>
+  <button type="button" @click="if (await saveAsset('batteries', newBat)) showAddBattery = false">Save Battery</button>
+
+  <!-- Consolidated Maintenance & Service Panel (Battery Edit) -->
+  <div class="asset-maint-panel" x-show="newBat.id" x-cloak>
+    <div class="alert-danger flex-between" style="margin-bottom:.65rem;gap:.5rem" x-show="newBat.active_fault">
+      <div style="flex:1;min-width:0">
+        <strong>Active Fault</strong><br>
+        <small x-text="newBat.active_fault"></small>
+      </div>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" x-show="!newBat.is_club_asset || isStaffRole()" @click="await clearAssetFault('battery', newBat.id); newBat.active_fault = ''">Mark Repaired</button>
+    </div>
+
+    <div class="flex-between" style="margin-bottom:.4rem">
+      <strong style="font-size:.9rem">Scheduled Maintenance Intervals</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetRuleForm = !showAssetRuleForm" x-text="showAssetRuleForm ? 'Cancel' : '+ Interval'"></button>
+    </div>
+    <div x-show="showAssetRuleForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Check Title <input x-model="assetRuleForm.title" placeholder="e.g. IR & balance check" style="margin-bottom:0" /></label>
+      <div class="grid" style="margin-bottom:.5rem">
+        <label style="margin-bottom:0">Every N Cycles <input type="number" min="1" x-model.number="assetRuleForm.interval_flights" placeholder="25" style="margin-bottom:0" /></label>
+        <label style="margin-bottom:0">Every N Days <input type="number" min="1" x-model.number="assetRuleForm.interval_days" placeholder="Optional" style="margin-bottom:0" /></label>
+      </div>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetRule('battery', newBat.id)">Save Interval</button>
+    </div>
+    <p x-show="assetRules('battery', newBat.id).length === 0" style="margin:.2rem 0 .65rem"><small style="color:var(--pico-muted-color)">No scheduled checks configured for this battery.</small></p>
+    <template x-for="r in assetRules('battery', newBat.id)" :key="'br_' + r.id">
+      <div class="asset-maint-row">
+        <div style="flex:1;min-width:0">
+          <strong style="font-size:.86rem" x-text="r.title"></strong>
+          <span class="badge" :class="r.is_due ? 'badge-due' : (r.is_near_due ? 'badge-near-due' : 'badge-maint-ok')" style="margin-left:.3rem" x-show="r.progress_label" x-text="r.is_due ? 'Service due · ' + r.progress_label : r.progress_label"></span><br>
+          <small style="color:var(--pico-muted-color)" x-text="ruleThresholdText(r, 'cycles')"></small>
+        </div>
+        <div class="flex-row" style="gap:.3rem;flex-shrink:0">
+          <button type="button" class="outline fleet-action-btn" @click="markRuleDone(r.id)">Done</button>
+          <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" @click="deleteRule(r.id)" title="Delete interval">&times;</button>
+        </div>
+      </div>
+    </template>
+
+    <div class="flex-between" style="margin:.85rem 0 .4rem">
+      <strong style="font-size:.9rem">Service &amp; Repair History</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetServiceForm = !showAssetServiceForm" x-text="showAssetServiceForm ? 'Cancel' : '+ Log Service'"></button>
+    </div>
+    <div x-show="showAssetServiceForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Category
+        <select x-model="assetServiceForm.category" style="margin-bottom:0">
+          <option>Battery / Pack</option><option>General</option><option>Fault</option>
+        </select>
+      </label>
+      <label style="margin-bottom:.5rem">Summary <input x-model="assetServiceForm.summary" placeholder="e.g. Replaced XT60 connector, verified cell IR" style="margin-bottom:0" /></label>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetServiceLog('battery', newBat.id)">Record Service Entry</button>
+    </div>
+    <p x-show="assetMaintLogs('battery', newBat.id).length === 0" style="margin:.2rem 0 0"><small style="color:var(--pico-muted-color)">No service or repair entries recorded yet.</small></p>
+    <div class="asset-maint-history-list" x-show="assetMaintLogs('battery', newBat.id).length > 0">
+      <template x-for="ml in assetMaintLogs('battery', newBat.id)" :key="'bml_' + ml.id">
+        <div style="padding:.4rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="flex-between">
+            <span class="badge" :style="(ml.category || '').toLowerCase() === 'fault' ? 'background:#dc2626;color:#fff' : 'background:#1e293b;color:#cbd5e1'" x-text="ml.category"></span>
+            <small style="color:var(--pico-muted-color)" x-text="`${new Date(ml.timestamp).toLocaleDateString()}${ml.flights_at_event ? ' · ' + ml.flights_at_event + ' cyc' : ''}`"></small>
+          </div>
+          <div style="margin-top:.2rem"><small x-text="ml.summary"></small></div>
+        </div>
+      </template>
+    </div>
+  </div>
 </article>
 
 <div style="margin-bottom:.65rem">
@@ -88,48 +148,55 @@
     <button type="button" :class="batFilter === 'ready' && 'active'" @click="batFilter = 'ready'">Ready</button>
     <button type="button" :class="batFilter === 'needs_charge' && 'active'" @click="batFilter = 'needs_charge'">Needs Charge</button>
     <button type="button" :class="batFilter === 'storage' && 'active'" @click="batFilter = 'storage'">Storage</button>
-    <button type="button" :class="batFilter === 'faults' && 'active'" @click="batFilter = 'faults'">Faults</button>
+    <button type="button" :class="batFilter === 'faults' && 'active'" @click="batFilter = 'faults'">Alerts / Due</button>
   </div>
 </div>
 
 <template x-for="b in filteredBatteries()" :key="b.id">
-  <article class="flex-between" :class="{ 'retired-card': Boolean(b.archived) }">
-    <div class="flex-row" :style="b.archived ? 'flex:1' : 'cursor:pointer;flex:1'" @click="if (!b.archived) openInWorkbench('battery', b.id)">
+  <article class="fleet-card" :class="{ 'retired-card': Boolean(b.archived) }">
+    <div class="fleet-card-main" :style="b.archived ? '' : 'cursor:pointer'" @click="if (!b.archived) openInWorkbench('battery', b.id)">
       <img class="thumb" :src="b.photo_path" x-show="b.photo_path" />
-      <div>
-        <strong x-text="`${b.short_code} · ${b.label}`"></strong>
-        <span class="badge RETIRED" x-show="b.archived">RETIRED</span>
-        <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="b.is_club_asset">CLUB</span>
-        <span class="badge" style="background:#dc2626;color:#fff" x-show="b.active_fault && !b.archived">FAULT</span>
-        <span class="badge" style="background:#78350f;color:#fcd34d" x-show="!b.archived && isOver48hFullCharge(b)">48h+ Full Charge</span>
-        <span class="pill" style="font-size:.7rem" x-show="(b.pack_role || 'flight') !== 'flight'" x-text="(b.pack_role || 'flight').toUpperCase()"></span><br>
+      <div class="fleet-card-info">
+        <div class="fleet-card-title-row">
+          <strong x-text="`${b.short_code} · ${b.label}`"></strong>
+          <span class="badge RETIRED" x-show="b.archived">RETIRED</span>
+          <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="b.is_club_asset">CLUB</span>
+          <span class="badge" style="background:#dc2626;color:#fff" x-show="b.active_fault && !b.archived">FAULT</span>
+          <span class="badge" style="background:#78350f;color:#fcd34d" x-show="!b.archived && isOver48hFullCharge(b)">48h+ Full Charge</span>
+          <span class="badge" :class="assetPrimaryRuleBadge('battery', b.id)?.cls" x-show="!b.archived && assetPrimaryRuleBadge('battery', b.id)" x-text="assetPrimaryRuleBadge('battery', b.id)?.text"></span>
+          <span class="pill" style="font-size:.7rem" x-show="(b.pack_role || 'flight') !== 'flight'" x-text="(b.pack_role || 'flight').toUpperCase()"></span>
+        </div>
         <small x-text="`${b.chemistry || 'LiPo'} ${b.cell_count}S${b.parallel_count > 1 ? b.parallel_count + 'P' : ''} ${b.capacity_mah}mAh · ${b.cycle_count} cycles ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''} ${b.last_ir_mohms ? '· IR: ' + b.last_ir_mohms + ' mΩ' : ''}`"></small>
         <div x-show="b.active_fault && !b.archived"><small style="color:#fca5a5" x-text="'Fault: ' + b.active_fault"></small></div>
         <div x-show="b.archived && b.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + b.retire_reason"></small></div>
       </div>
     </div>
-    <div class="flex-row" style="flex-wrap:wrap;justify-content:flex-end">
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="!b.archived && b.active_fault && (!b.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('battery', b.id)">Mark Repaired</button>
+    <div class="fleet-card-actions">
       <span class="badge" :class="b.status" x-show="!b.archived" x-text="b.status"></span>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" x-show="!b.archived" @click.stop="editBattery(b)">Edit</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#64748b;color:#cbd5e1" x-show="!b.archived && (!b.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('battery', b)">Retire</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#16a34a;color:#86efac" x-show="b.archived && (!b.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('battery', b)">Restore</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" x-show="!b.archived && b.active_fault && (!b.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('battery', b.id)">Mark Repaired</button>
+      <button type="button" class="outline fleet-action-btn" x-show="!b.archived" @click.stop="editBattery(b)">Edit</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!b.archived && (!b.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('battery', b)">Retire</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#16a34a;color:#86efac" x-show="b.archived && (!b.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('battery', b)">Restore</button>
     </div>
   </article>
 </template>
 </div>
 
-<div class="flex-between" style="margin:1.25rem 0 .5rem">
-  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.models = !fleetSections.models">
+<div class="fleet-section-header" style="margin:1.25rem 0 .5rem">
+  <div class="fleet-section-toggle" @click="fleetSections.models = !fleetSections.models">
     <strong x-text="(fleetSections.models ? '▾ ' : '▸ ') + 'Models (' + (showRetired ? state.models.length : activeModels().length) + ')'"></strong>
     <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('models') > 0" x-text="fleetFaultCount('models') + ' Fault'"></span>
+    <span class="badge badge-due" x-show="fleetDueCount('models') > 0" x-text="fleetDueCount('models') + ' Due'"></span>
   </div>
-  <button class="outline" style="width:auto;margin:0" @click="resetModForm(); showAddModel = !showAddModel; fleetSections.models = true" x-text="showAddModel ? 'Cancel' : '+ Model'"></button>
+  <button type="button" class="outline fleet-add-btn" @click="resetModForm(); showAddModel = !showAddModel; fleetSections.models = true" x-text="showAddModel ? 'Cancel' : '+ Model'"></button>
 </div>
 <div x-show="fleetSections.models">
-<article x-show="showAddModel">
-  <strong x-text="newMod.id ? 'Edit Model ' + newMod.short_code : 'Add New Model'"></strong>
-  <div class="grid" style="margin-top:.5rem">
+<article x-show="showAddModel" x-ref="modEditCard">
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong x-text="newMod.id ? 'Edit Model ' + newMod.short_code : 'Add New Model'"></strong>
+    <button type="button" class="outline fleet-action-btn" @click="showAddModel = false">Cancel</button>
+  </div>
+  <div class="grid">
     <label>QR Code <input x-model="newMod.short_code" placeholder="M01" /></label>
     <label>Power Source
       <select x-model="newMod.power_source">
@@ -220,7 +287,72 @@
     <input type="checkbox" x-model="newMod.is_club_asset" style="margin:0" />
     <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
   </label>
-  <button @click="if (await saveAsset('models', newMod)) showAddModel = false">Save Model</button>
+  <button type="button" @click="if (await saveAsset('models', newMod)) showAddModel = false">Save Model</button>
+
+  <!-- Consolidated Maintenance & Service Panel (Model Edit) -->
+  <div class="asset-maint-panel" x-show="newMod.id" x-cloak>
+    <div class="alert-danger flex-between" style="margin-bottom:.65rem;gap:.5rem" x-show="newMod.active_fault">
+      <div style="flex:1;min-width:0">
+        <strong>Active Fault</strong><br>
+        <small x-text="newMod.active_fault"></small>
+      </div>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" x-show="!newMod.is_club_asset || isStaffRole()" @click="await clearAssetFault('model', newMod.id); newMod.active_fault = ''">Mark Repaired</button>
+    </div>
+
+    <div class="flex-between" style="margin-bottom:.4rem">
+      <strong style="font-size:.9rem">Scheduled Maintenance Intervals</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetRuleForm = !showAssetRuleForm" x-text="showAssetRuleForm ? 'Cancel' : '+ Interval'"></button>
+    </div>
+    <div x-show="showAssetRuleForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Check Title <input x-model="assetRuleForm.title" placeholder="e.g. Check clevises, hinges &amp; prop hub" style="margin-bottom:0" /></label>
+      <div class="grid" style="margin-bottom:.5rem">
+        <label style="margin-bottom:0">Every N Flights <input type="number" min="1" x-model.number="assetRuleForm.interval_flights" placeholder="25" style="margin-bottom:0" /></label>
+        <label style="margin-bottom:0">Every N Hours <input type="number" min="0.5" step="0.5" x-model.number="assetRuleForm.interval_hours" placeholder="15" style="margin-bottom:0" /></label>
+        <label style="margin-bottom:0">Every N Days <input type="number" min="1" x-model.number="assetRuleForm.interval_days" placeholder="Optional" style="margin-bottom:0" /></label>
+      </div>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetRule('model', newMod.id)">Save Interval</button>
+    </div>
+    <p x-show="assetRules('model', newMod.id).length === 0" style="margin:.2rem 0 .65rem"><small style="color:var(--pico-muted-color)">No scheduled checks configured for this model.</small></p>
+    <template x-for="r in assetRules('model', newMod.id)" :key="'mr_' + r.id">
+      <div class="asset-maint-row">
+        <div style="flex:1;min-width:0">
+          <strong style="font-size:.86rem" x-text="r.title"></strong>
+          <span class="badge" :class="r.is_due ? 'badge-due' : (r.is_near_due ? 'badge-near-due' : 'badge-maint-ok')" style="margin-left:.3rem" x-show="r.progress_label" x-text="r.is_due ? 'Service due · ' + r.progress_label : r.progress_label"></span><br>
+          <small style="color:var(--pico-muted-color)" x-text="ruleThresholdText(r, 'flights')"></small>
+        </div>
+        <div class="flex-row" style="gap:.3rem;flex-shrink:0">
+          <button type="button" class="outline fleet-action-btn" @click="markRuleDone(r.id)">Done</button>
+          <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" @click="deleteRule(r.id)" title="Delete interval">&times;</button>
+        </div>
+      </div>
+    </template>
+
+    <div class="flex-between" style="margin:.85rem 0 .4rem">
+      <strong style="font-size:.9rem">Service &amp; Repair History</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetServiceForm = !showAssetServiceForm" x-text="showAssetServiceForm ? 'Cancel' : '+ Log Service'"></button>
+    </div>
+    <div x-show="showAssetServiceForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Category
+        <select x-model="assetServiceForm.category" style="margin-bottom:0">
+          <option>Airframe</option><option>Prop / Motor</option><option>Servos / Linkages</option><option>Radio / RX</option><option>Undercarriage</option><option>General</option><option>Fault</option>
+        </select>
+      </label>
+      <label style="margin-bottom:.5rem">Summary <input x-model="assetServiceForm.summary" placeholder="e.g. Replaced elevator clevis &amp; checked throws" style="margin-bottom:0" /></label>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetServiceLog('model', newMod.id)">Record Service Entry</button>
+    </div>
+    <p x-show="assetMaintLogs('model', newMod.id).length === 0" style="margin:.2rem 0 0"><small style="color:var(--pico-muted-color)">No service or repair entries recorded yet.</small></p>
+    <div class="asset-maint-history-list" x-show="assetMaintLogs('model', newMod.id).length > 0">
+      <template x-for="ml in assetMaintLogs('model', newMod.id)" :key="'mml_' + ml.id">
+        <div style="padding:.4rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="flex-between">
+            <span class="badge" :style="(ml.category || '').toLowerCase() === 'fault' ? 'background:#dc2626;color:#fff' : 'background:#1e293b;color:#cbd5e1'" x-text="ml.category"></span>
+            <small style="color:var(--pico-muted-color)" x-text="`${new Date(ml.timestamp).toLocaleDateString()}${ml.flights_at_event ? ' · ' + ml.flights_at_event + ' flt' : ''}`"></small>
+          </div>
+          <div style="margin-top:.2rem"><small x-text="ml.summary"></small></div>
+        </div>
+      </template>
+    </div>
+  </div>
 </article>
 
 <div style="margin-bottom:.65rem">
@@ -230,44 +362,52 @@
     <button type="button" :class="modFilter === 'electric' && 'active'" @click="modFilter = 'electric'">Electric</button>
     <button type="button" :class="modFilter === 'ic' && 'active'" @click="modFilter = 'ic'">IC / Fuel</button>
     <button type="button" :class="modFilter === 'glider' && 'active'" @click="modFilter = 'glider'">Glider</button>
-    <button type="button" :class="modFilter === 'faults' && 'active'" @click="modFilter = 'faults'">Faults</button>
+    <button type="button" :class="modFilter === 'faults' && 'active'" @click="modFilter = 'faults'">Alerts / Due</button>
   </div>
 </div>
 
 <template x-for="m in filteredModels()" :key="m.id">
-  <article class="flex-between" :class="{ 'retired-card': Boolean(m.archived) }">
-    <div class="flex-row" :style="m.archived ? 'flex:1' : 'cursor:pointer;flex:1'" @click="if (!m.archived) openInWorkbench('model', m.id)">
+  <article class="fleet-card" :class="{ 'retired-card': Boolean(m.archived) }">
+    <div class="fleet-card-main" :style="m.archived ? '' : 'cursor:pointer'" @click="if (!m.archived) openInWorkbench('model', m.id)">
       <img class="thumb" :src="m.photo_path" x-show="m.photo_path" />
-      <div>
-        <strong x-text="`${m.short_code} · ${m.name}`"></strong>
-        <span class="badge RETIRED" x-show="m.archived">RETIRED</span>
-        <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="m.is_club_asset">CLUB</span>
-        <span class="badge" style="background:#dc2626;color:#fff" x-show="m.active_fault && !m.archived">FAULT</span>
-        <span class="pill" style="font-size:.7rem" x-text="m.power_source"></span><br>
+      <div class="fleet-card-info">
+        <div class="fleet-card-title-row">
+          <strong x-text="`${m.short_code} · ${m.name}`"></strong>
+          <span class="badge RETIRED" x-show="m.archived">RETIRED</span>
+          <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="m.is_club_asset">CLUB</span>
+          <span class="badge" style="background:#dc2626;color:#fff" x-show="m.active_fault && !m.archived">FAULT</span>
+          <span class="badge" :class="assetPrimaryRuleBadge('model', m.id)?.cls" x-show="!m.archived && assetPrimaryRuleBadge('model', m.id)" x-text="assetPrimaryRuleBadge('model', m.id)?.text"></span>
+          <span class="pill" style="font-size:.7rem" x-text="m.power_source"></span>
+        </div>
         <small x-text="`${m.total_flights} flights · ${(m.total_air_mins / 60).toFixed(1)} hrs ${m.min_cells ? '· ' + m.min_cells + (m.max_cells && m.max_cells !== m.min_cells ? '-' + m.max_cells : '') + 'S' : ''}`"></small>
         <div x-show="m.active_fault && !m.archived"><small style="color:#fca5a5" x-text="'Fault: ' + m.active_fault"></small></div>
         <div x-show="m.archived && m.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + m.retire_reason"></small></div>
       </div>
     </div>
-    <div class="flex-row" style="flex-wrap:wrap;justify-content:flex-end">
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="!m.archived && m.active_fault && (!m.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('model', m.id)">Mark Repaired</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" x-show="!m.archived" @click.stop="editModel(m)">Edit</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#64748b;color:#cbd5e1" x-show="!m.archived && (!m.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('model', m)">Retire</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#16a34a;color:#86efac" x-show="m.archived && (!m.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('model', m)">Restore</button>
+    <div class="fleet-card-actions">
+      <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" x-show="!m.archived && m.active_fault && (!m.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('model', m.id)">Mark Repaired</button>
+      <button type="button" class="outline fleet-action-btn" x-show="!m.archived" @click.stop="editModel(m)">Edit</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!m.archived && (!m.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('model', m)">Retire</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#16a34a;color:#86efac" x-show="m.archived && (!m.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('model', m)">Restore</button>
     </div>
   </article>
 </template>
 </div>
 
-<div class="flex-between" style="margin:1.25rem 0 .5rem">
-  <div class="flex-row" style="cursor:pointer;flex:1" @click="fleetSections.transmitters = !fleetSections.transmitters">
+<div class="fleet-section-header" style="margin:1.25rem 0 .5rem">
+  <div class="fleet-section-toggle" @click="fleetSections.transmitters = !fleetSections.transmitters">
     <strong x-text="(fleetSections.transmitters ? '▾ ' : '▸ ') + 'Transmitters (' + (showRetired ? state.transmitters.length : activeTransmitters().length) + ')'"></strong>
     <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('transmitters') > 0" x-text="fleetFaultCount('transmitters') + ' Fault'"></span>
+    <span class="badge badge-due" x-show="fleetDueCount('transmitters') > 0" x-text="fleetDueCount('transmitters') + ' Due'"></span>
   </div>
-  <button class="outline" style="width:auto;margin:0" @click="newTx = { short_code: '', name: '', protocol: 'ELRS', is_club_asset: false, notes: '' }; showAddTx = !showAddTx; fleetSections.transmitters = true" x-text="showAddTx ? 'Cancel' : '+ TX'"></button>
+  <button type="button" class="outline fleet-add-btn" @click="resetTxForm(); showAddTx = !showAddTx; fleetSections.transmitters = true" x-text="showAddTx ? 'Cancel' : '+ TX'"></button>
 </div>
 <div x-show="fleetSections.transmitters">
-<article x-show="showAddTx">
+<article x-show="showAddTx" x-ref="txEditCard">
+  <div class="flex-between" style="margin-bottom:.5rem">
+    <strong x-text="newTx.id ? 'Edit Transmitter ' + newTx.short_code : 'Add New Transmitter'"></strong>
+    <button type="button" class="outline fleet-action-btn" @click="showAddTx = false">Cancel</button>
+  </div>
   <label>QR Code <input x-model="newTx.short_code" placeholder="T01" /></label>
   <label>Radio Name <input x-model="newTx.name" placeholder="Taranis Q X7" /></label>
   <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
@@ -275,43 +415,116 @@
     <input type="checkbox" x-model="newTx.is_club_asset" style="margin:0" />
     <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
   </label>
-  <button @click="if (await saveAsset('transmitters', newTx)) showAddTx = false">Save Transmitter</button>
+  <button type="button" @click="if (await saveAsset('transmitters', newTx)) showAddTx = false">Save Transmitter</button>
+
+  <!-- Consolidated Maintenance & Service Panel (Transmitter Edit) -->
+  <div class="asset-maint-panel" x-show="newTx.id" x-cloak>
+    <div class="alert-danger flex-between" style="margin-bottom:.65rem;gap:.5rem" x-show="newTx.active_fault">
+      <div style="flex:1;min-width:0">
+        <strong>Active Fault</strong><br>
+        <small x-text="newTx.active_fault"></small>
+      </div>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" x-show="!newTx.is_club_asset || isStaffRole()" @click="await clearAssetFault('transmitter', newTx.id); newTx.active_fault = ''">Mark Repaired</button>
+    </div>
+
+    <div class="flex-between" style="margin-bottom:.4rem">
+      <strong style="font-size:.9rem">Scheduled Maintenance Intervals</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetRuleForm = !showAssetRuleForm" x-text="showAssetRuleForm ? 'Cancel' : '+ Interval'"></button>
+    </div>
+    <div x-show="showAssetRuleForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Check Title <input x-model="assetRuleForm.title" placeholder="e.g. Gimbal &amp; switch check" style="margin-bottom:0" /></label>
+      <div class="grid" style="margin-bottom:.5rem">
+        <label style="margin-bottom:0">Every N Hours <input type="number" min="0.5" step="0.5" x-model.number="assetRuleForm.interval_hours" placeholder="25" style="margin-bottom:0" /></label>
+        <label style="margin-bottom:0">Every N Days <input type="number" min="1" x-model.number="assetRuleForm.interval_days" placeholder="Optional" style="margin-bottom:0" /></label>
+      </div>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetRule('transmitter', newTx.id)">Save Interval</button>
+    </div>
+    <p x-show="assetRules('transmitter', newTx.id).length === 0" style="margin:.2rem 0 .65rem"><small style="color:var(--pico-muted-color)">No scheduled checks configured for this transmitter.</small></p>
+    <template x-for="r in assetRules('transmitter', newTx.id)" :key="'tr_' + r.id">
+      <div class="asset-maint-row">
+        <div style="flex:1;min-width:0">
+          <strong style="font-size:.86rem" x-text="r.title"></strong>
+          <span class="badge" :class="r.is_due ? 'badge-due' : (r.is_near_due ? 'badge-near-due' : 'badge-maint-ok')" style="margin-left:.3rem" x-show="r.progress_label" x-text="r.is_due ? 'Service due · ' + r.progress_label : r.progress_label"></span><br>
+          <small style="color:var(--pico-muted-color)" x-text="ruleThresholdText(r, 'hours')"></small>
+        </div>
+        <div class="flex-row" style="gap:.3rem;flex-shrink:0">
+          <button type="button" class="outline fleet-action-btn" @click="markRuleDone(r.id)">Done</button>
+          <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" @click="deleteRule(r.id)" title="Delete interval">&times;</button>
+        </div>
+      </div>
+    </template>
+
+    <div class="flex-between" style="margin:.85rem 0 .4rem">
+      <strong style="font-size:.9rem">Service &amp; Repair History</strong>
+      <button type="button" class="outline fleet-action-btn" @click="showAssetServiceForm = !showAssetServiceForm" x-text="showAssetServiceForm ? 'Cancel' : '+ Log Service'"></button>
+    </div>
+    <div x-show="showAssetServiceForm" x-cloak style="margin-bottom:.65rem;padding:.6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+      <label style="margin-bottom:.45rem">Category
+        <select x-model="assetServiceForm.category" style="margin-bottom:0">
+          <option>Transmitter</option><option>Radio / RX</option><option>General</option><option>Fault</option>
+        </select>
+      </label>
+      <label style="margin-bottom:.5rem">Summary <input x-model="assetServiceForm.summary" placeholder="e.g. Updated EdgeTX &amp; calibrated gimbals" style="margin-bottom:0" /></label>
+      <button type="button" class="btn-green fleet-action-btn" style="width:100%;padding:.45rem .75rem" @click="addAssetServiceLog('transmitter', newTx.id)">Record Service Entry</button>
+    </div>
+    <p x-show="assetMaintLogs('transmitter', newTx.id).length === 0" style="margin:.2rem 0 0"><small style="color:var(--pico-muted-color)">No service or repair entries recorded yet.</small></p>
+    <div class="asset-maint-history-list" x-show="assetMaintLogs('transmitter', newTx.id).length > 0">
+      <template x-for="ml in assetMaintLogs('transmitter', newTx.id)" :key="'tml_' + ml.id">
+        <div style="padding:.4rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="flex-between">
+            <span class="badge" :style="(ml.category || '').toLowerCase() === 'fault' ? 'background:#dc2626;color:#fff' : 'background:#1e293b;color:#cbd5e1'" x-text="ml.category"></span>
+            <small style="color:var(--pico-muted-color)" x-text="new Date(ml.timestamp).toLocaleDateString()"></small>
+          </div>
+          <div style="margin-top:.2rem"><small x-text="ml.summary"></small></div>
+        </div>
+      </template>
+    </div>
+  </div>
 </article>
 
 <div style="margin-bottom:.65rem" x-show="state.transmitters.length > 0">
   <input type="search" x-model="txSearch" placeholder="Search transmitters (T01, name, ELRS)..." style="margin-bottom:.4rem;padding:.35rem .75rem .35rem 2.4rem;font-size:.85rem" />
+  <div class="sub-tab-bar" style="margin-bottom:0">
+    <button type="button" :class="txFilter === 'all' && 'active'" @click="txFilter = 'all'">All</button>
+    <button type="button" :class="txFilter === 'faults' && 'active'" @click="txFilter = 'faults'">Alerts / Due</button>
+  </div>
 </div>
 
 <template x-for="t in filteredTransmitters()" :key="t.id">
-  <article class="flex-between" :class="{ 'retired-card': Boolean(t.archived) }">
-    <div :style="t.archived ? 'flex:1' : 'cursor:pointer;flex:1'" @click="if (!t.archived) openInWorkbench('transmitter', t.id)">
-      <strong x-text="`${t.short_code} · ${t.name}`"></strong>
-      <span class="badge RETIRED" x-show="t.archived">RETIRED</span>
-      <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="t.is_club_asset">CLUB</span>
-      <span class="badge" style="background:#dc2626;color:#fff" x-show="t.active_fault && !t.archived">FAULT</span><br>
-      <small x-text="`${t.protocol} · ${t.total_hours} hrs`"></small>
-      <div x-show="t.active_fault && !t.archived"><small style="color:#fca5a5" x-text="'Fault: ' + t.active_fault"></small></div>
-      <div x-show="t.archived && t.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + t.retire_reason"></small></div>
+  <article class="fleet-card" :class="{ 'retired-card': Boolean(t.archived) }">
+    <div class="fleet-card-main" :style="t.archived ? '' : 'cursor:pointer'" @click="if (!t.archived) openInWorkbench('transmitter', t.id)">
+      <div class="fleet-card-info">
+        <div class="fleet-card-title-row">
+          <strong x-text="`${t.short_code} · ${t.name}`"></strong>
+          <span class="badge RETIRED" x-show="t.archived">RETIRED</span>
+          <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="t.is_club_asset">CLUB</span>
+          <span class="badge" style="background:#dc2626;color:#fff" x-show="t.active_fault && !t.archived">FAULT</span>
+          <span class="badge" :class="assetPrimaryRuleBadge('transmitter', t.id)?.cls" x-show="!t.archived && assetPrimaryRuleBadge('transmitter', t.id)" x-text="assetPrimaryRuleBadge('transmitter', t.id)?.text"></span>
+        </div>
+        <small x-text="`${t.protocol} · ${t.total_hours} hrs`"></small>
+        <div x-show="t.active_fault && !t.archived"><small style="color:#fca5a5" x-text="'Fault: ' + t.active_fault"></small></div>
+        <div x-show="t.archived && t.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + t.retire_reason"></small></div>
+      </div>
     </div>
-    <div class="flex-row" style="flex-wrap:wrap;justify-content:flex-end">
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#dc2626;color:#dc2626" x-show="!t.archived && t.active_fault && (!t.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('transmitter', t.id)">Mark Repaired</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" x-show="!t.archived" @click.stop="newTx = { ...t, is_club_asset: Boolean(t.is_club_asset) }; showAddTx = true">Edit</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#64748b;color:#cbd5e1" x-show="!t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('transmitter', t)">Retire</button>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#16a34a;color:#86efac" x-show="t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('transmitter', t)">Restore</button>
+    <div class="fleet-card-actions">
+      <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" x-show="!t.archived && t.active_fault && (!t.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('transmitter', t.id)">Mark Repaired</button>
+      <button type="button" class="outline fleet-action-btn" x-show="!t.archived" @click.stop="editTransmitter(t)">Edit</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('transmitter', t)">Retire</button>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#16a34a;color:#86efac" x-show="t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('transmitter', t)">Restore</button>
     </div>
   </article>
 </template>
 </div>
 
-<div class="flex-between" style="margin:1.25rem 0 .5rem">
-  <strong style="cursor:pointer;flex:1" @click="fleetSections.sites = !fleetSections.sites" x-text="(fleetSections.sites ? '▾ ' : '▸ ') + 'Flying Sites (' + (showRetired ? state.locations.length : activeLocations().length) + ')'"></strong>
-  <button class="outline" style="width:auto;margin:0" @click="toggleAddSite()" x-text="showAddSite ? 'Cancel' : '+ Site'"></button>
+<div class="fleet-section-header" style="margin:1.25rem 0 .5rem">
+  <strong class="fleet-section-toggle" @click="fleetSections.sites = !fleetSections.sites" x-text="(fleetSections.sites ? '▾ ' : '▸ ') + 'Flying Sites (' + (showRetired ? state.locations.length : activeLocations().length) + ')'"></strong>
+  <button type="button" class="outline fleet-add-btn" @click="toggleAddSite()" x-text="showAddSite ? 'Cancel' : '+ Site'"></button>
 </div>
 <div x-show="fleetSections.sites">
   <article x-show="showAddSite" x-cloak style="margin-bottom:.75rem">
     <div class="flex-between" style="margin-bottom:.5rem">
       <strong>Add Flying Site</strong>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" @click="showAddSite = false">Cancel</button>
+      <button type="button" class="outline fleet-action-btn" @click="showAddSite = false">Cancel</button>
     </div>
     <div class="grid">
       <label>Site Name
@@ -342,7 +555,7 @@
   <article x-show="showEditSite" x-cloak style="margin-bottom:.75rem">
     <div class="flex-between" style="margin-bottom:.5rem">
       <strong x-text="'Edit Flying Site: ' + (editSite.name || '')"></strong>
-      <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" @click="showEditSite = false">Cancel</button>
+      <button type="button" class="outline fleet-action-btn" @click="showEditSite = false">Cancel</button>
     </div>
     <div class="grid">
       <label>Site Name
@@ -376,19 +589,29 @@
   <article>
     <p x-show="filteredLocations().length === 0" style="margin:.25rem 0"><small style="color:var(--pico-muted-color)">No flying sites to show.</small></p>
     <template x-for="loc in filteredLocations()" :key="loc.id">
-      <div class="flex-between" style="padding:.45rem 0;border-bottom:1px solid var(--pico-muted-border-color)" :class="{ 'retired-card': Boolean(loc.archived) }">
-        <div>
-          <strong style="font-size:.9rem" x-text="loc.name"></strong>
-          <span class="badge RETIRED" x-show="loc.archived">RETIRED</span>
-          <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="loc.is_club_asset">CLUB</span><br>
+      <div class="fleet-site-row" :class="{ 'retired-card': Boolean(loc.archived) }">
+        <div class="fleet-card-info">
+          <div class="fleet-card-title-row">
+            <strong style="font-size:.9rem" x-text="loc.name"></strong>
+            <span class="badge RETIRED" x-show="loc.archived">RETIRED</span>
+            <span class="pill" style="font-size:.68rem;background:#0369a1" x-show="loc.is_club_asset">CLUB</span>
+          </div>
           <small style="color:var(--pico-muted-color)" x-text="`${loc.radius_meters}m radius · ${Number(loc.latitude).toFixed(4)}, ${Number(loc.longitude).toFixed(4)}`"></small>
         </div>
-        <div class="flex-row" x-show="canManageLocation(loc)" style="flex-wrap:wrap;justify-content:flex-end">
-          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem" x-show="!loc.archived" @click="openEditSite(loc)">Edit</button>
-          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#64748b;color:#cbd5e1" x-show="!loc.archived" @click="archiveSite(loc)">Archive</button>
-          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .55rem;font-size:.8rem;border-color:#16a34a;color:#86efac" x-show="loc.archived" @click="restoreSite(loc)">Restore</button>
+        <div class="fleet-card-actions" x-show="canManageLocation(loc)">
+          <button type="button" class="outline fleet-action-btn" x-show="!loc.archived" @click="openEditSite(loc)">Edit</button>
+          <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!loc.archived" @click="archiveSite(loc)">Archive</button>
+          <button type="button" class="outline fleet-action-btn" style="border-color:#16a34a;color:#86efac" x-show="loc.archived" @click="restoreSite(loc)">Restore</button>
         </div>
       </div>
     </template>
   </article>
+</div>
+
+<div class="flex-between" style="margin-top:1.25rem;margin-bottom:.5rem;padding:.5rem .7rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+  <label style="display:flex;align-items:center;gap:.5rem;margin:0;font-size:.85rem;cursor:pointer">
+    <input type="checkbox" role="switch" x-model="showRetired" style="margin:0" />
+    <span>Show Retired</span>
+  </label>
+  <small style="color:var(--pico-muted-color)" x-text="retiredFleetCount() > 0 ? retiredFleetCount() + ' retired' : 'No retired items'"></small>
 </div>

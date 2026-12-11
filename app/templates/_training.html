@@ -30,19 +30,29 @@
 
     <!-- A(a)–A(l) Milestone Checklist -->
     <article>
-      <strong style="display:block;margin-bottom:.5rem">BMFA 'A' Test Milestones — A(a) to A(l)</strong>
+      <div class="flex-between" style="margin-bottom:.5rem">
+        <strong>BMFA 'A' Test Milestones — A(a) to A(l)</strong>
+        <a href="/bmfa_a_guide.html" class="ms-guide-link">Full Guide ↗</a>
+      </div>
       <template x-for="m in trainingOverview.milestones" :key="'myms_' + m.key">
-        <div class="flex-between" style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color);gap:.5rem">
-          <div>
+        <div class="ms-row-head" style="padding:.5rem 0;border-top:1px solid var(--pico-muted-border-color)">
+          <div class="ms-row-text">
             <strong style="font-size:.86rem" x-text="m.code"></strong>
             <small x-text="' ' + m.label"></small>
           </div>
-          <span
-            class="badge"
-            :class="milestoneBadgeClass(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
-            style="white-space:nowrap"
-            x-text="milestoneRatingLabel(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
-          ></span>
+          <div class="ms-trainee-meta">
+            <span
+              class="badge"
+              :class="milestoneBadgeClass(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
+              x-text="milestoneRatingLabel(trainingOverview.my_progress.current_ratings?.[m.key] || 0)"
+            ></span>
+            <a
+              class="ms-guide-link"
+              :href="'/bmfa_a_guide.html#' + (m.anchor || 'a-a')"
+              :aria-label="'Open syllabus guide for ' + m.code"
+              title="Open syllabus guide"
+            >Guide ↗</a>
+          </div>
         </div>
       </template>
     </article>
@@ -76,9 +86,12 @@
 <template x-if="isStaffRole()">
   <div>
     <article>
-      <div class="flex-between" style="margin-bottom:.5rem">
-        <strong>Instructor Training Workbench</strong>
-        <span class="pill" style="font-size:.72rem" x-text="`${(trainingOverview.trainees || []).length} opted in`"></span>
+      <div class="training-wb-header">
+        <strong class="training-wb-title">Instructor Training Workbench</strong>
+        <div class="training-wb-actions">
+          <a href="/bmfa_a_guide.html" class="ms-guide-link">Study Guide ↗</a>
+          <span class="pill opted-in-badge" x-text="`${(trainingOverview.trainees || []).length} opted in`"></span>
+        </div>
       </div>
 
       <label style="margin-bottom:0">Select Opted-In Trainee
@@ -151,9 +164,17 @@
           <small style="display:block;color:var(--pico-muted-color);margin-bottom:.45rem"><strong>BMFA 'A' Milestones — Tap to rate progress:</strong></small>
           <template x-for="m in (selectedTraineeDetail.milestones || trainingOverview.milestones)" :key="'sign_' + m.key">
             <div style="padding:.5rem 0;border-top:1px solid var(--pico-muted-border-color)">
-              <div style="margin-bottom:.35rem">
-                <strong style="font-size:.86rem" x-text="m.code"></strong>
-                <small x-text="' ' + m.label"></small>
+              <div class="ms-row-head" style="margin-bottom:.4rem">
+                <div class="ms-row-text">
+                  <strong style="font-size:.86rem" x-text="m.code"></strong>
+                  <small x-text="' ' + m.label"></small>
+                </div>
+                <a
+                  class="ms-guide-link"
+                  :href="'/bmfa_a_guide.html#' + (m.anchor || 'a-a')"
+                  :aria-label="'Open syllabus guide for ' + m.code"
+                  title="Open syllabus guide"
+                >Guide ↗</a>
               </div>
               <div class="seg-group">
                 <button type="button" :class="(sessionForm.milestones[m.key] || 0) === 0 && 'active seg-0'" @click="setMilestoneRating(m.key, 0)">Not Covered</button>

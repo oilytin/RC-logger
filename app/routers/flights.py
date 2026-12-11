@@ -171,9 +171,23 @@ def get_state(user=Depends(get_current_user)):
             }
             for r in db.execute("SELECT * FROM user_sessions WHERE user_id = ? ORDER BY created_at DESC", (uid,)).fetchall()
         ]
-        maint_rules = compute_due_rules(db, uid)
+        maint_rules = compute_due_rules(db, uid, is_staff=is_staff)
+        mlog_where = (
+            "ml.owner_id = ? OR COALESCE(m.is_club_asset, b.is_club_asset, t.is_club_asset, 0) = 1"
+            if is_staff
+            else "ml.owner_id = ?"
+        )
         maint_logs = [dict(r) for r in db.execute(
-            "SELECT * FROM maintenance_logs WHERE owner_id = ? ORDER BY timestamp DESC LIMIT 30", (uid,)
+            f"""
+            SELECT ml.*
+            FROM maintenance_logs ml
+            LEFT JOIN models m ON ml.asset_type = 'model' AND ml.asset_id = m.id
+            LEFT JOIN batteries b ON ml.asset_type = 'battery' AND ml.asset_id = b.id
+            LEFT JOIN transmitters t ON ml.asset_type = 'transmitter' AND ml.asset_id = t.id
+            WHERE {mlog_where}
+            ORDER BY ml.timestamp DESC LIMIT 200
+            """,
+            (uid,),
         ).fetchall()]
         instructors = (
             [
@@ -647,9 +661,12 @@ def create_log(payload: LogPayload, user=Depends(get_current_user)):
                         "UPDATE transmitters SET total_hours = ROUND(total_hours + ?, 2) WHERE id = ?",
                         (mins / 60.0, payload.transmitter_id),
                     )
-                for r in compute_due_rules(db, uid):
-                    if r["is_due"] and r["asset_id"] == payload.model_id:
-                        alerts.append(f"Maintenance Due on {r['asset_name']}: {r['title']} ({r['due_reason']})")
+
+        touched_asset_ids = {x for x in [payload.model_id, payload.transmitter_id, *bat_ids] if x}
+        if touched_asset_ids and ev in ("FLIGHT", "CHARGE"):
+            for r in compute_due_rules(db, uid, is_staff=is_staff):
+                if r["is_due"] and r["asset_id"] in touched_asset_ids:
+                    alerts.append(f"Maintenance Due on {r['asset_name']}: {r['title']} ({r['due_reason']})")
 
     return {"ok": True, "log_ids": created_log_ids, "alerts": alerts}
 

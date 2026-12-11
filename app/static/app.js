@@ -105,7 +105,11 @@ function rcApp() {
     videoStream: null,
     scanTimer: null,
 
-    showAddBattery: false, showAddModel: false, showAddTx: false, showAddRule: false,
+    showAddBattery: false, showAddModel: false, showAddTx: false,
+    showAssetRuleForm: false,
+    assetRuleForm: { title: '', interval_flights: null, interval_hours: null, interval_days: null },
+    showAssetServiceForm: false,
+    assetServiceForm: { category: 'Airframe', summary: '' },
     showRetired: false,
     showAddSite: false,
     locForm: { name: '', radius_meters: 400, latitude: '', longitude: '', is_club_asset: false },
@@ -120,13 +124,12 @@ function rcApp() {
     batFilter: 'all',
     modSearch: '',
     txSearch: '',
+    txFilter: 'all',
     siteSearch: '',
     modFilter: 'all',
     newBat: {},
     newMod: {},
-    newTx: { short_code: '', name: '', protocol: 'ELRS', is_club_asset: false, notes: '' },
-    newRule: { asset_type: 'model', asset_id: '', title: '', interval_flights: 25 },
-    newMaintLog: { asset_type: 'model', asset_id: '', category: 'Airframe', summary: '' },
+    newTx: { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, notes: '' },
     inviteLabel: '',
     inviteRole: 'member',
     generatedInvite: '',
@@ -156,6 +159,10 @@ function rcApp() {
 
     async init() {
       this.$watch('tab', (val) => {
+        if (val === 'maint') {
+          this.tab = 'fleet';
+          return;
+        }
         if (val === 'admin' && this.state.user?.role !== 'admin') {
           this.tab = 'scan';
           return;
@@ -207,6 +214,12 @@ function rcApp() {
       await this.refreshState();
       this.detectGeofence();
 
+      const reqTab = new URLSearchParams(window.location.search).get('tab');
+      if (reqTab === 'training' && (this.isStaffRole() || this.state.user?.in_training)) {
+        this.tab = 'training';
+        window.history.replaceState({}, '', '/');
+      }
+
       const codeMatch = path.match(/^\/([BMT]\d{2,3})$/i);
       if (codeMatch) {
         this.resolveScannedCode(codeMatch[1].toUpperCase());
@@ -215,7 +228,7 @@ function rcApp() {
         if (this.autoScan && !this.scannerOpen) this.toggleScanner();
       }
       // Auto-scan: open camera on empty-tray fresh launch (no deep link)
-      if (this.autoScan && !codeMatch && this.tray.length === 0 && !this.scannerOpen) {
+      if (this.autoScan && !codeMatch && this.tab === 'scan' && this.tray.length === 0 && !this.scannerOpen) {
         this.toggleScanner();
       }
     },
@@ -224,17 +237,53 @@ function rcApp() {
       document.querySelectorAll('.asset-photo-input').forEach((el) => { el.value = ''; });
     },
 
+    resetAssetMaintForms(assetType = 'model') {
+      this.showAssetRuleForm = false;
+      this.assetRuleForm = { title: '', interval_flights: null, interval_hours: null, interval_days: null };
+      this.showAssetServiceForm = false;
+      const defaultCat = assetType === 'battery' ? 'Battery / Pack' : (assetType === 'transmitter' ? 'Transmitter' : 'Airframe');
+      this.assetServiceForm = { category: defaultCat, summary: '' };
+    },
+
     resetBatForm() {
       this.newBat = { id: null, short_code: '', label: '', chemistry: 'LiPo', cell_count: 3, parallel_count: 1, capacity_mah: 2200, charge_c: 1, discharge_c: 45, weight_g: null, pack_role: 'flight', max_flights_per_charge: 1, flights_since_charge: 0, status: 'READY', cycle_count: 0, is_club_asset: false, photo_path: null, notes: '' };
+      this.resetAssetMaintForms('battery');
       this.clearPhotoInputs();
     },
-    editBattery(b) { this.newBat = { ...b, is_club_asset: Boolean(b.is_club_asset), notes: b.notes || '' }; this.clearPhotoInputs(); this.showAddBattery = true; },
+    editBattery(b) {
+      this.newBat = { ...b, is_club_asset: Boolean(b.is_club_asset), notes: b.notes || '' };
+      this.resetAssetMaintForms('battery');
+      this.clearPhotoInputs();
+      this.fleetSections.batteries = true;
+      this.showAddBattery = true;
+      this.$nextTick(() => this.$refs.batEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    },
 
     resetModForm() {
       this.newMod = { id: null, short_code: '', name: '', model_type: 'Sport', power_source: 'Electric', min_cells: null, max_cells: null, packs_per_flight: 1, min_mah: null, max_mah: null, rx_battery_id: '', preferred_battery_ids: [], default_transmitter_id: '', default_flight_mins: 7, weight_kg: null, official_id: '', total_flights: 0, total_air_mins: 0, is_club_asset: false, photo_path: null, notes: '' };
+      this.resetAssetMaintForms('model');
       this.clearPhotoInputs();
     },
-    editModel(m) { this.newMod = { ...m, is_club_asset: Boolean(m.is_club_asset), notes: m.notes || '' }; this.clearPhotoInputs(); this.showAddModel = true; },
+    editModel(m) {
+      this.newMod = { ...m, is_club_asset: Boolean(m.is_club_asset), notes: m.notes || '' };
+      this.resetAssetMaintForms('model');
+      this.clearPhotoInputs();
+      this.fleetSections.models = true;
+      this.showAddModel = true;
+      this.$nextTick(() => this.$refs.modEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    },
+
+    resetTxForm() {
+      this.newTx = { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, notes: '' };
+      this.resetAssetMaintForms('transmitter');
+    },
+    editTransmitter(t) {
+      this.newTx = { ...t, is_club_asset: Boolean(t.is_club_asset), notes: t.notes || '' };
+      this.resetAssetMaintForms('transmitter');
+      this.fleetSections.transmitters = true;
+      this.showAddTx = true;
+      this.$nextTick(() => this.$refs.txEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    },
 
     notify(msg) {
       this.toast = msg;
@@ -299,11 +348,6 @@ function rcApp() {
           try {
             localStorage.setItem('rc_cached_state', JSON.stringify(this.state));
           } catch (e) { /* Ignore storage quota errors */ }
-          const activeMods = this.activeModels();
-          if (activeMods.length && !this.newRule.asset_id) {
-            this.newRule.asset_id = activeMods[0].id;
-            this.newMaintLog.asset_id = activeMods[0].id;
-          }
           if (this.state.user?.role === 'admin') await this.loadAdminUsers();
           this.trainingOverview.in_training = Boolean(this.state.user?.in_training);
           if (this.isStaffRole() || this.state.user?.in_training) {
@@ -1239,6 +1283,100 @@ function rcApp() {
       return out;
     },
 
+    selectedDueMaintenanceRules() {
+      const out = [];
+      const seenRules = new Set();
+      const collect = (type, item, label) => {
+        if (!item) return;
+        for (const r of this.assetDueRules(type, item.id)) {
+          if (seenRules.has(r.id)) continue;
+          seenRules.add(r.id);
+          out.push({
+            id: r.id,
+            asset_type: type,
+            asset_id: item.id,
+            asset_label: label,
+            title: r.title,
+            due_reason: r.due_reason || r.progress_label || ''
+          });
+        }
+      };
+      const m = this.trayModel() || (this.isFlightMode() ? this.state.models.find(x => x.id === this.selectedModelId) : null);
+      if (m) collect('model', m, `${m.short_code} · ${m.name}`);
+      for (const b of this.trayBatteries()) collect('battery', b, `${b.short_code} · ${b.label}`);
+      if (this.isFlightMode()) {
+        for (const bid of [this.selectedBat1Id, this.selectedBat2Id, this.selectedRxBatId]) {
+          const b = this.state.batteries.find(x => x.id === bid);
+          if (b) collect('battery', b, `${b.short_code} · ${b.label}`);
+        }
+      }
+      const t = this.trayTx() || (this.isFlightMode() ? this.state.transmitters.find(x => x.id === this.selectedTxId) : null);
+      if (t) collect('transmitter', t, `${t.short_code} · ${t.name}`);
+      return out;
+    },
+
+    targetAssetRules() {
+      const target = this.quickTargetAsset();
+      if (!target) return [];
+      return this.assetRules(target.asset_type, target.asset_id);
+    },
+
+    assetRules(assetType, assetId) {
+      if (!assetId) return [];
+      return (this.state.maintenance_rules || [])
+        .filter(r => r.asset_type === assetType && r.asset_id === assetId)
+        .sort((a, b) => Number(Boolean(b.is_due)) - Number(Boolean(a.is_due)) || (b.progress_ratio || 0) - (a.progress_ratio || 0));
+    },
+
+    assetDueRules(assetType, assetId) {
+      return this.assetRules(assetType, assetId).filter(r => r.is_due);
+    },
+
+    assetPrimaryRuleBadge(assetType, assetId) {
+      const rules = this.assetRules(assetType, assetId);
+      if (!rules.length) return null;
+      const top = rules[0];
+      if (top.is_due) {
+        return {
+          text: top.progress_label ? `Service due · ${top.progress_label}` : 'Service due',
+          cls: 'badge-due'
+        };
+      }
+      if (top.is_near_due && top.progress_label) {
+        return { text: top.progress_label, cls: 'badge-near-due' };
+      }
+      if (top.progress_label) {
+        return { text: top.progress_label, cls: 'badge-maint-ok' };
+      }
+      return null;
+    },
+
+    ruleThresholdText(r, countUnit = 'flights') {
+      const parts = [];
+      if (r.interval_flights) parts.push(`Every ${r.interval_flights} ${countUnit}`);
+      if (r.interval_hours) parts.push(`Every ${r.interval_hours} hrs`);
+      if (r.interval_days) parts.push(`Every ${r.interval_days} days`);
+      return parts.join(' · ') || 'Scheduled check';
+    },
+
+    assetMaintLogs(assetType, assetId) {
+      if (!assetId) return [];
+      return (this.state.maintenance_logs || []).filter(ml => ml.asset_type === assetType && ml.asset_id === assetId);
+    },
+
+    assetNeedsAttention(assetType, item) {
+      if (!item || item.archived) return false;
+      if (item.active_fault) return true;
+      if (this.assetDueRules(assetType, item.id).length > 0) return true;
+      if (assetType === 'battery') {
+        if (this.isOver48hFullCharge(item)) return true;
+        if ((item.pack_role === 'rx' || item.pack_role === 'tx') && (item.flights_since_charge || 0) >= (item.max_flights_per_charge || 4)) {
+          return true;
+        }
+      }
+      return false;
+    },
+
     allFaultyAssets() {
       const out = [];
       for (const m of this.activeModels()) {
@@ -1297,7 +1435,7 @@ function rcApp() {
         if (this.batFilter === 'ready' && b.status !== 'READY') return false;
         if (this.batFilter === 'needs_charge' && b.status !== 'DISCHARGED' && b.status !== 'FLOWN') return false;
         if (this.batFilter === 'storage' && b.status !== 'STORAGE') return false;
-        if (this.batFilter === 'faults' && !b.active_fault) return false;
+        if (this.batFilter === 'faults' && !this.assetNeedsAttention('battery', b)) return false;
         const cells = b.cell_count ? `${b.cell_count}s ${b.cell_count}s${b.parallel_count > 1 ? b.parallel_count + 'p' : ''}` : '';
         const cap = b.capacity_mah ? `${b.capacity_mah} ${b.capacity_mah}mah` : '';
         const hay = `${b.short_code || ''} ${b.label || ''} ${b.chemistry || ''} ${cells} ${cap} ${b.pack_role || 'flight'} ${b.status || ''} ${b.active_fault || ''} ${b.retire_reason || ''}`;
@@ -1311,7 +1449,7 @@ function rcApp() {
         if (this.modFilter === 'electric' && m.power_source !== 'Electric') return false;
         if (this.modFilter === 'ic' && !['Glow', 'Petrol', 'Turbine'].includes(m.power_source)) return false;
         if (this.modFilter === 'glider' && m.model_type !== 'Glider' && m.power_source !== 'None') return false;
-        if (this.modFilter === 'faults' && !m.active_fault) return false;
+        if (this.modFilter === 'faults' && !this.assetNeedsAttention('model', m)) return false;
         let cellTags = '';
         if (m.min_cells) {
           const hi = m.max_cells && m.max_cells >= m.min_cells ? m.max_cells : m.min_cells;
@@ -1326,6 +1464,7 @@ function rcApp() {
     filteredTransmitters() {
       return this.state.transmitters.filter((t) => {
         if (!this.showRetired && t.archived) return false;
+        if (this.txFilter === 'faults' && !this.assetNeedsAttention('transmitter', t)) return false;
         const hay = `${t.short_code || ''} ${t.name || ''} ${t.protocol || ''} ${t.active_fault || ''} ${t.retire_reason || ''}`;
         return this._matchesTerms(this.txSearch, hay);
       });
@@ -1355,6 +1494,12 @@ function rcApp() {
     fleetFaultCount(kind) {
       const list = this.state[kind] || [];
       return list.filter(x => !x.archived && Boolean(x.active_fault)).length;
+    },
+
+    fleetDueCount(kind) {
+      const singular = kind === 'batteries' ? 'battery' : (kind === 'models' ? 'model' : 'transmitter');
+      const list = this.state[kind] || [];
+      return list.filter(x => !x.archived && this.assetDueRules(singular, x.id).length > 0).length;
     },
 
     async installPwa() {
@@ -1694,30 +1839,72 @@ function rcApp() {
       this.stickerRanges.bat_end = end;
     },
 
-    async saveRule() {
-      await fetch('/api/maintenance/rules', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.newRule)
+    async addAssetRule(assetType, assetId) {
+      const title = (this.assetRuleForm.title || '').trim();
+      const flights = this.assetRuleForm.interval_flights ? Number(this.assetRuleForm.interval_flights) : null;
+      const hours = this.assetRuleForm.interval_hours ? Number(this.assetRuleForm.interval_hours) : null;
+      const days = this.assetRuleForm.interval_days ? Number(this.assetRuleForm.interval_days) : null;
+      if (!title) return alert('Please enter a check title.');
+      if (!flights && !hours && !days) return alert('Set at least one interval threshold (flights/cycles, hours, or days).');
+      const res = await fetch('/api/maintenance/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_type: assetType,
+          asset_id: assetId,
+          title,
+          interval_flights: flights,
+          interval_hours: hours,
+          interval_days: days
+        })
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.detail || 'Unable to save maintenance interval');
+      this.assetRuleForm = { title: '', interval_flights: null, interval_hours: null, interval_days: null };
+      this.showAssetRuleForm = false;
       await this.refreshState();
-      this.notify('Maintenance alert added');
+      this.notify('Maintenance interval added');
     },
 
     async markRuleDone(ruleId) {
-      await fetch(`/api/maintenance/rules/${ruleId}/done`, { method: 'POST' });
+      const res = await fetch(`/api/maintenance/rules/${ruleId}/done`, { method: 'POST' });
+      if (!res.ok) return alert('Unable to mark check complete');
       await this.refreshState();
       this.notify('Check marked complete');
     },
 
-    async saveMaintLog() {
-      if (!this.newMaintLog.summary) return;
-      await fetch('/api/maintenance/logs', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.newMaintLog)
-      });
-      this.newMaintLog.summary = '';
+    async deleteRule(ruleId) {
+      if (!confirm('Remove this scheduled maintenance interval?')) return;
+      const res = await fetch(`/api/maintenance/rules/${ruleId}`, { method: 'DELETE' });
+      if (!res.ok) return alert('Unable to remove interval');
       await this.refreshState();
-      this.notify('Service entry logged');
+      this.notify('Maintenance interval removed');
+    },
+
+    async addAssetServiceLog(assetType, assetId) {
+      const summary = (this.assetServiceForm.summary || '').trim();
+      if (!summary) return alert('Please enter a service summary.');
+      const category = this.assetServiceForm.category || 'General';
+      const res = await fetch('/api/maintenance/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_type: assetType,
+          asset_id: assetId,
+          category,
+          summary
+        })
+      });
+      if (!res.ok) return alert('Unable to record service entry');
+      this.assetServiceForm.summary = '';
+      this.showAssetServiceForm = false;
+      await this.refreshState();
+      if (category.toLowerCase() === 'fault') {
+        if (assetType === 'battery' && this.newBat.id === assetId) this.newBat.active_fault = summary;
+        if (assetType === 'model' && this.newMod.id === assetId) this.newMod.active_fault = summary;
+        if (assetType === 'transmitter' && this.newTx.id === assetId) this.newTx.active_fault = summary;
+      }
+      this.notify(category.toLowerCase() === 'fault' ? 'Fault reported' : 'Service entry recorded');
     },
 
     async createPairLink() {

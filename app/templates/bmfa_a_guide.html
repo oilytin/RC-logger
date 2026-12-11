@@ -1,0 +1,1521 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>BMFA Fixed-Wing 'A' Certificate Guide — {{ club_name }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    :root {
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --bg: #f8fafc;
+      --accent: #0284c7;
+      --runway-fill: rgba(34, 197, 94, 0.14);
+      --path-1: #15803d;
+      --path-2: #b45309;
+      --path-3: #dc2626;
+      --callout-warn-bg: rgba(245, 158, 11, 0.12);
+      --callout-warn-border: #d97706;
+      --callout-danger-bg: rgba(220, 38, 38, 0.10);
+      --callout-danger-border: #dc2626;
+      --callout-info-bg: rgba(2, 132, 199, 0.10);
+      --callout-info-border: #0284c7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --card: #131c2e;
+        --border: #334155;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --bg: #0f172a;
+        --accent: #38bdf8;
+        --runway-fill: rgba(34, 197, 94, 0.18);
+        --path-1: #4ade80;
+        --path-2: #fbbf24;
+        --path-3: #f87171;
+        --callout-warn-bg: rgba(245, 158, 11, 0.14);
+        --callout-warn-border: #f59e0b;
+        --callout-danger-bg: rgba(239, 68, 68, 0.16);
+        --callout-danger-border: #ef4444;
+        --callout-info-bg: rgba(56, 189, 248, 0.14);
+        --callout-info-border: #38bdf8;
+      }
+    }
+    [data-theme="dark"] {
+      --card: #131c2e;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --bg: #0f172a;
+      --accent: #38bdf8;
+      --runway-fill: rgba(34, 197, 94, 0.18);
+      --path-1: #4ade80;
+      --path-2: #fbbf24;
+      --path-3: #f87171;
+      --callout-warn-bg: rgba(245, 158, 11, 0.14);
+      --callout-warn-border: #f59e0b;
+      --callout-danger-bg: rgba(239, 68, 68, 0.16);
+      --callout-danger-border: #ef4444;
+      --callout-info-bg: rgba(56, 189, 248, 0.14);
+      --callout-info-border: #38bdf8;
+    }
+
+    body {
+      padding-bottom: 2.5rem;
+    }
+
+    .guide-sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--pico-background-color);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      margin-bottom: 1rem;
+    }
+    .guide-sticky-header .top-bar {
+      padding-top: 0.5rem;
+      padding-bottom: 0.4rem;
+      gap: 0.5rem;
+      flex-wrap: nowrap;
+    }
+    .guide-sticky-header .club-brand {
+      min-width: 0;
+    }
+    .guide-sticky-header .brand-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+    .top-actions .wind-control {
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .top-actions .wind-control select {
+      padding: 0.24rem 0.45rem;
+      font-size: 0.8rem;
+      line-height: 1.3;
+    }
+    .back-btn {
+      padding: 0.26rem 0.62rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.3;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .guide-pill-bar {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-top: 0.35rem;
+      padding-bottom: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+    .guide-pill-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .guide-pill-bar a {
+      display: inline-block;
+      flex-shrink: 0;
+      padding: 0.28rem 0.72rem;
+      margin: 0;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .guide-pill-bar a:hover, .guide-pill-bar a:focus {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    @media (max-width: 430px) {
+      .brand-name,
+      .wind-label-text {
+        display: none;
+      }
+    }
+
+    .guide-hero {
+      margin-bottom: 1.25rem;
+    }
+    .guide-hero h1 {
+      margin-bottom: 0.35rem;
+      font-size: 1.55rem;
+    }
+    .guide-hero p {
+      margin-bottom: 0.65rem;
+      color: var(--muted);
+    }
+
+    .phase-heading {
+      margin: 1.5rem 0 0.6rem;
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    section.guide-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+      scroll-margin-top: 6.75rem;
+    }
+    section.guide-section:target {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+    }
+    .sec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.65rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .sec-code {
+      display: inline-block;
+      padding: 0.14rem 0.52rem;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .sec-header h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.3;
+    }
+    .sec-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.85rem;
+      margin-top: 0.6rem;
+    }
+    .guide-block h3 {
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    .guide-block ul, .guide-block ol {
+      margin: 0 0 0.35rem 1.15rem;
+      padding: 0;
+      font-size: 0.92rem;
+    }
+    .guide-block li {
+      margin-bottom: 0.28rem;
+    }
+
+    .call-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0.35rem 0 0.6rem;
+    }
+    .call-chip {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      background: var(--callout-info-bg);
+      border: 1px solid var(--callout-info-border);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .callout {
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      margin: 0.65rem 0;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      border-left: 4px solid var(--callout-info-border);
+      background: var(--callout-info-bg);
+    }
+    .callout.warn {
+      border-left-color: var(--callout-warn-border);
+      background: var(--callout-warn-bg);
+    }
+    .callout.danger {
+      border-left-color: var(--callout-danger-border);
+      background: var(--callout-danger-bg);
+    }
+
+    /* ── Shared Interactive SVG Diagram Styles (Extracted Once) ── */
+    .diagram-card {
+      background: var(--card, #ffffff);
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 10px;
+      padding: 0.75rem;
+      margin: 1rem 0;
+      scroll-margin-top: 6.75rem;
+    }
+    .diagram-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .diagram-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text, #0f172a);
+    }
+    .wind-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--muted, #475569);
+      margin: 0;
+    }
+    .wind-control select {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border, #e2e8f0);
+      background: var(--bg, #f8fafc);
+      color: var(--text, #0f172a);
+      margin: 0;
+      width: auto;
+    }
+    svg.diagram {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ── Theory Q&A Accordions ────────────────────────────────── */
+    .qa-group-title {
+      margin: 1rem 0 0.45rem;
+      font-size: 0.96rem;
+      font-weight: 700;
+    }
+    details.qa-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.8rem;
+      margin-bottom: 0.5rem;
+      background: var(--bg);
+    }
+    details.qa-item summary {
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      margin-bottom: 0;
+    }
+    details.qa-item[open] summary {
+      margin-bottom: 0.45rem;
+      color: var(--accent);
+    }
+    details.qa-item p, details.qa-item ul {
+      margin: 0.25rem 0 0.2rem;
+      font-size: 0.88rem;
+      line-height: 1.48;
+    }
+    details.qa-item ul {
+      padding-left: 1.15rem;
+    }
+
+    .qa-controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin: 0.6rem 0;
+    }
+    .qa-controls button {
+      width: auto;
+      margin: 0;
+      padding: 0.28rem 0.7rem;
+      font-size: 0.8rem;
+    }
+
+    .guide-footer {
+      margin-top: 1.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* ── Reduced Motion: Hide Animated Aircraft Icons ─────────── */
+    @media (prefers-reduced-motion: reduce) {
+      svg.diagram use {
+        display: none !important;
+      }
+    }
+
+    /* ── Print Stylesheet ─────────────────────────────────────── */
+    @media print {
+      :root,
+      [data-theme="dark"] {
+        --card: #ffffff !important;
+        --border: #cbd5e1 !important;
+        --text: #0f172a !important;
+        --muted: #334155 !important;
+        --bg: #ffffff !important;
+        --accent: #0284c7 !important;
+        --runway-fill: rgba(34, 197, 94, 0.14) !important;
+        --path-1: #15803d !important;
+        --path-2: #b45309 !important;
+        --path-3: #dc2626 !important;
+      }
+      body {
+        padding-bottom: 0;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .guide-sticky-header,
+      .wind-control,
+      .qa-controls,
+      .print-hide {
+        display: none !important;
+      }
+      svg.diagram use {
+        display: none !important;
+      }
+      .diagram-card,
+      .callout,
+      details.qa-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      section.guide-section {
+        border-color: #cbd5e1;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="guide-sticky-header">
+    <header class="container top-bar">
+      <div class="club-brand">
+        <img src="/static/logo.png?v=26" alt="Club Logo" class="club-logo" onerror="this.style.display='none'" />
+        <strong class="brand-name">{{ club_name }}</strong>
+      </div>
+      <div class="top-actions">
+        <label for="master-wind-select" class="wind-control">
+          <span class="wind-label-text">Wind:</span>
+          <select id="master-wind-select" aria-label="Master wind direction" onchange="setAllWinds(this.value)">
+            <option value="right" selected>From Right (←)</option>
+            <option value="left">From Left (→)</option>
+          </select>
+        </label>
+        <a href="/?tab=training" role="button" class="outline back-btn">← Training</a>
+      </div>
+    </header>
+
+    <nav class="container guide-pill-bar" aria-label="Guide quick navigation">
+      <a href="#a-a">Pre-Flight (a–b)</a>
+      <a href="#a-c">Flight Sequence (c–i)</a>
+      <a href="#a-j">Post-Flight (j–k)</a>
+      <a href="#a-l">Theory (l)</a>
+    </nav>
+  </div>
+
+  <main class="container">
+    <div class="guide-hero">
+      <h1>BMFA Fixed-Wing 'A' Certificate Study Guide</h1>
+      <p>Club training reference aligned to the 2026 BMFA Power Fixed-Wing 'A' syllabus (milestones A(a)–A(l)). Use the master wind selector above to flip all five flight-path diagrams together to match today's runway conditions.</p>
+    </div>
+
+    <div class="callout">
+      <strong>Before You Take the Test — Aircraft, Site &amp; Lawful Flying Summary:</strong>
+      <ul style="margin:.35rem 0 0 1.15rem;padding:0">
+        <li><strong>Full 'A' Certificate aircraft:</strong> Must weigh at least <strong>1 kg (2.2 lb)</strong> dry (with flight batteries fitted), be capable of a <strong>rolling take-off</strong>, and be flown in <strong>manual mode</strong>. Hand-launched models, sub-1 kg aircraft, or smart electronics providing self-levelling / bank-and-pitch angle limiting instead default to the <strong>BPC</strong> option. Electric powered gliders are not suitable for this test (use Silent Flight Electric instead).</li>
+        <li><strong>Legal prerequisites:</strong> Bring proof of valid <strong>UK Flyer ID</strong> and display a valid <strong>UK Operator ID</strong> on the airframe. The examiner may refuse to test if conditions, site setup, or aircraft airworthiness are unsafe or unlawful.</li>
+        <li><strong>Runway &amp; test order:</strong> Agree the exact boundaries of the designated take-off and landing area with the examiner beforehand. Exercises must be flown in order, though you do not have to recite the list from memory and may fly positioning circuits between exercises.</li>
+      </ul>
+    </div>
+
+    <!-- ============================================================
+         PRE-FLIGHT (A(a) – A(b))
+    ============================================================= -->
+    <div class="phase-heading">Pre-Flight Preparation — A(a) to A(b)</div>
+
+    <section id="a-a" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(a)</span>
+          <h2>Pre-Flight Checks (SWEETS, Airframe &amp; UK Flyer/Operator ID)</h2>
+        </div>
+        <span class="sec-meta">Ground · First-flight-of-the-day routine</span>
+      </div>
+      <p>Treat the test as your very first flight of the day at an unfamiliar field. Talk the examiner through how you verify the flight is both <strong>legal</strong> and <strong>safe</strong> using the BMFA <strong>SWEETS</strong> check alongside a thorough mechanical and radio inspection.</p>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li><strong>SWEETS assessment:</strong> Check <em>Site</em> boundaries/no-fly zones, <em>Weather</em> (wind direction, strength, visibility, sun position), <em>Equipment</em> airworthiness, <em>Environment</em> (airspace, obstacles, ground hazards), <em>Third parties</em> (public, other pilots, club frequency/peg rules), and <em>Self</em> (fitness, focus, UK Flyer ID).</li>
+            <li><strong>Legal &amp; ID check:</strong> Confirm your valid UK Operator ID is clearly affixed to the airframe and you hold a current UK Flyer ID.</li>
+            <li><strong>Airframe &amp; power check:</strong> Inspect wing fixings, tailplane, undercarriage, propeller/spinner, control horns/clevises, hinges, CG, battery security/voltage or fuel tank/lines.</li>
+            <li><strong>Radio &amp; range check:</strong> Power transmitter first (correct model memory, throttle cut engaged), power receiver, confirm full &amp; free control movement in the <em>correct sense</em>, and perform a range check if required.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>What the Examiner Looks For</h3>
+          <ul>
+            <li>A calm, repeatable routine rather than rushed or random glances.</li>
+            <li>Clear reasoning demonstrating why it is safe and lawful to fly right now.</li>
+            <li>Awareness of local site rules, pit boundaries, and other field users.</li>
+            <li>Safe handling around the propeller arc when connecting batteries or starting IC engines.</li>
+          </ul>
+          <h3>Common Fail Points</h3>
+          <ul>
+            <li>Missing or illegible Operator ID, or inability to show Flyer ID compliance.</li>
+            <li>Skipping control-direction verification or ignoring wind/sun hazards.</li>
+            <li>Standing in front of a live electric prop or starting an unrestrained model.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-b" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(b)</span>
+          <h2>Failsafe Demonstration (Throttle to Idle/Off; Restraint Verified)</h2>
+        </div>
+        <span class="sec-meta">Ground · Mandatory Safety Check</span>
+      </div>
+      <p>Before going to the strip, prove to the examiner that a loss of radio signal commands the propulsion system safely to its minimum setting — <strong>idle</strong> for IC engines or <strong>motor stopped</strong> for electric models.</p>
+      <div class="callout danger">
+        <strong>Instant-Fail Rule:</strong> If the failsafe fails to activate, drives the motor to the wrong setting, or has not been configured properly when tested, the test ends immediately as a failure.
+      </div>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li><strong>Make the test physically safe:</strong> Firmly restrain the airframe (tail restraint / helper) and keep everyone clear of the propeller disc. For electric models, removing the propeller or using a secure bench/field restraint avoids injury if failsafe is mis-set.</li>
+            <li><strong>Run at a controlled power setting:</strong> Set a moderate low-to-mid throttle so the drop is unmistakable.</li>
+            <li><strong>Simulate signal loss:</strong> Switch off the transmitter (or trigger RF-off / range-off mode) and confirm the throttle servo moves smoothly to idle or the electric motor shuts down cleanly.</li>
+            <li><strong>Restore control:</strong> Turn the transmitter back on with throttle closed, verify link recovery, and re-engage throttle cut before moving the model.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Watch-Outs</h3>
+          <ul>
+            <li>Failsafe is actively programmed (not left on "hold last command" for throttle).</li>
+            <li>Model is properly restrained throughout — never hold an active IC or electric model loosely with one hand.</li>
+            <li>Double-check failsafe after any transmitter re-bind or receiver swap before test day.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FLIGHT SEQUENCE (A(c) – A(i))
+    ============================================================= -->
+    <div class="phase-heading">Flight Sequence — A(c) to A(i)</div>
+
+    <section id="a-c" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(c)</span>
+          <h2>Take-Off Into Wind, Steady Climb-Out (100–150 ft) &amp; Initial Circuit</h2>
+        </div>
+        <span class="sec-meta">Height: 100–150 ft · Into wind</span>
+      </div>
+      <p>Position the model on the agreed runway, take off straight into wind roughly parallel to the flight line, climb steadily to circuit height (100–150 ft), throttle back to cruise, and fly one complete circuit (rectangular, racetrack, or circular) finishing as you overfly the strip back into wind.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(c)">
+        <span class="call-chip">Call: "Walking onto strip / Entering runway"</span>
+        <span class="call-chip">Call: "Taking off!"</span>
+        <span class="call-chip">Call: "Clear of strip" (if carrying out)</span>
+      </div>
+
+      <div id="diagram-takeoff" class="diagram-card">
+        <div class="diagram-toolbar">
+          <span class="diagram-title">Take-off &amp; Circuit — Flight Path</span>
+          <label for="takeoff-wind-select" class="wind-control">
+            Wind:
+            <select id="takeoff-wind-select" onchange="setAllWinds(this.value)">
+              <option value="right" selected>From Right (←)</option>
+              <option value="left">From Left (→)</option>
+            </select>
+          </label>
+        </div>
+
+        <svg id="takeoff-svg" class="diagram" viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BMFA Fixed-Wing A Certificate Take-off and Circuit flight path diagram">
+          <defs>
+            <path id="takeoff-plane-icon" d="m-1.451-18.43-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.115-0.7557-0.07453-0.301-0.5448-0.5999-1.115-0.7557-0.01454-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8725-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+          </defs>
+
+          <!-- FIXED SITE ELEMENTS (Never flipped) -->
+          <rect x="164.6" y="184.5" width="235.5" height="86.78" fill="var(--runway-fill, rgba(34, 197, 94, 0.14))"/>
+          <path d="m43.88 270.2h477" fill="none" stroke="var(--text, #0f172a)" stroke-dasharray="13.0883, 13.0883" stroke-dashoffset="4.908" stroke-linejoin="round" stroke-width="3.272"/>
+          <g fill="var(--accent, #0284c7)" transform="matrix(3.636 0 0 3.636 40.2 0)">
+            <path d="m66.61 75.58a5.338 5.338 0 0 0-5.338 5.28h0.9001a4.439 4.439 0 0 1 4.438-4.381 4.439 4.439 0 0 1 4.438 4.381h0.9001a5.338 5.338 0 0 0-5.338-5.28z"/>
+            <path d="m69.4 80.92a2.789 2.789 0 0 1-2.789 2.789 2.789 2.789 0 0 1-2.789-2.789 2.789 2.789 0 0 1 2.789-2.789 2.789 2.789 0 0 1 2.789 2.789z"/>
+          </g>
+
+          <!-- FIXED FLIGHT LINE LABEL -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)">
+            <text x="70.85" y="284.32">Flight Line</text>
+          </g>
+
+          <!-- MANOEUVRE ELEMENTS (Mirrored horizontally around x = 282 when flipped) -->
+          <g id="takeoff-manoeuvre">
+            <!-- Circuit Track & Exit Arrowhead -->
+            <path d="m123.7 51.33c-24.94 0-44.5 10.1-57.87 25.21-9.522 10.76-15.94 24.03-19.1 38.03a20.32 20.32 0 0 1 1.332-0.04492 20.32 20.32 0 0 1 2.146 0.1133c3.095-13.23 9.215-25.74 18.16-35.85 12.79-14.45 31.3-24.06 55.33-24.06h126.7a20.32 20.32 0 0 1-0.07226-1.701 20.32 20.32 0 0 1 0.07226-1.701h-126.7zm167.2 0a20.32 20.32 0 0 1 0.07031 1.701 20.32 20.32 0 0 1-0.07031 1.701h121.3c56.15 0 88.15 31.3 96.84 67.58a20.32 20.32 0 0 1 2.928-0.2109 20.32 20.32 0 0 1 0.4824 0.00391c-8.935-37.92-42.53-70.78-100.2-70.78h-121.3zm-240.6 103.7a20.32 20.32 0 0 1-2.186 0.1191 20.32 20.32 0 0 1-1.297-0.04297c2.771 11.78 8.064 22.84 16.02 32.06 13.07 15.16 33.33 25.23 60.92 25.23h173.9v-3.4h-173.9c-26.76 0-45.92-9.639-58.34-24.05-7.4-8.583-12.41-18.9-15.11-29.92zm459.1 7.514c-8.299 36.91-40.49 69.08-97.11 69.08h-151.9a20.32 20.32 0 0 1 0.06446 1.619 20.32 20.32 0 0 1-0.07813 1.783h151.9c58.21 0 92.01-33.75 100.5-72.32a20.32 20.32 0 0 1-0.7598 0.01367 20.32 20.32 0 0 1-2.658-0.1758zm-305.7 69.08v3.402h16.22a20.32 20.32 0 0 1-0.08008-1.783 20.32 20.32 0 0 1 0.06445-1.619h-16.21z" fill="var(--text, #0f172a)"/>
+            <path transform="translate(187.2 -16.28)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--text, #0f172a)"/>
+
+            <!-- Static Aircraft Markers -->
+            <g fill="var(--accent, #0284c7)">
+              <path d="m243.3 214.7-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7456l-1.456-7.241-3.048-0.1583 0.2772 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2772 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2617-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2068 3.641 0.4053 3.756 0.1896-0.217 0.2819-1.67 0.2946-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7557-0.0747-0.301-0.5448-0.5999-1.114-0.7557-0.0127-2.002-0.105-3.455-0.2946-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1826-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m494.3 139.3 17.02 3.837c0.1885 3.012 0.4328 6.663 0.7457 11.09l-7.241 1.456-0.1583 3.048 6.175-0.2774 1.403-1.715c0.0818 1.142 0.1676 2.331 0.2579 3.57h0.7279c0.0902-1.238 0.1761-2.428 0.2579-3.57l1.403 1.715 6.175 0.2774-0.1583-3.048-7.241-1.456c0.3128-4.432 0.5571-8.083 0.7456-11.09l17.02-3.837v-4.908h-12.86v-1.504h-0.95v1.504h-2.734c0.2242-5.502-0.02-5.652-0.2312-6.183-0.2472-0.2618-0.6087-0.489-1.12-0.6716 2.1 0.0549 3.641-0.2069 3.756-0.4053-0.217-0.1894-1.67-0.2818-3.672-0.2945-0.1558-0.5697-0.4547-1.04-0.7556-1.114-0.301 0.0745-0.5999 0.5448-0.7557 1.114-2.002 0.0145-3.455 0.1051-3.672 0.2945 0.1148 0.1985 1.656 0.4601 3.756 0.4053-0.5109 0.1825-0.8724 0.4099-1.12 0.6716-0.211 0.5308-0.4554 0.6803-0.2312 6.183h-2.734v-1.504h-0.9499v1.504h-12.86z"/>
+              <path d="m267.6 71.62 3.837-17.02c3.012-0.1885 6.663-0.4328 11.09-0.7457l1.456 7.241 3.048 0.1583-0.2774-6.175-1.715-1.403c1.142-0.0818 2.331-0.1676 3.57-0.2579v-0.7279c-1.238-0.0902-2.428-0.1761-3.57-0.2579l1.715-1.403 0.2774-6.175-3.048 0.1583-1.456 7.241c-4.432-0.3128-8.083-0.5571-11.09-0.7456l-3.837-17.02h-4.908v12.86h-1.504v0.95h1.504v2.734c-5.502-0.2242-5.652 0.02-6.183 0.2312-0.2618 0.2472-0.489 0.6087-0.6716 1.12 0.0549-2.1-0.2069-3.641-0.4053-3.756-0.1894 0.217-0.2818 1.67-0.2945 3.672-0.5697 0.1558-1.04 0.4547-1.114 0.7556 0.0745 0.301 0.5448 0.5999 1.114 0.7557 0.0145 2.002 0.1051 3.455 0.2945 3.672 0.1985-0.1148 0.4601-1.656 0.4053-3.756 0.1825 0.5109 0.4099 0.8724 0.6716 1.12 0.5308 0.211 0.6803 0.4554 6.183 0.2312v2.734h-1.504v0.9499h1.504v12.86z"/>
+              <path d="m65.92 138.6-17.02-3.837c-0.1885-3.012-0.4328-6.663-0.7457-11.09l7.241-1.456 0.1583-3.048-6.175 0.2774-1.403 1.715c-0.0818-1.142-0.1676-2.331-0.2579-3.57h-0.7279c-0.0902 1.238-0.1761 2.428-0.2579 3.57l-1.403-1.715-6.175-0.2774 0.1583 3.048 7.241 1.456c-0.3128 4.432-0.5571 8.083-0.7456 11.09l-17.02 3.837v4.908h12.86v1.504h0.95v-1.504h2.734c-0.2242 5.502 0.02 5.652 0.2312 6.183 0.2472 0.2618 0.6087 0.489 1.12 0.6716-2.1-0.0549-3.641 0.2069-3.756 0.4053 0.217 0.1894 1.67 0.2818 3.672 0.2945 0.1558 0.5697 0.4547 1.04 0.7556 1.114 0.301-0.0745 0.5999-0.5448 0.7557-1.114 2.002-0.0145 3.455-0.1051 3.672-0.2945-0.1148-0.1985-1.656-0.4601-3.756-0.4053 0.5109-0.1825 0.8724-0.4099 1.12-0.6716 0.211-0.5308 0.4554-0.6803 0.2312-6.183h2.734v1.504h0.9499v-1.504h12.86z"/>
+            </g>
+
+            <!-- Wind Arrow -->
+            <path d="m495 22.86-22.71 15.32 22.71 15.32v-5.835h24.52v-18.96h-24.52z" fill="none" stroke="var(--text, #0f172a)" stroke-dashoffset="5.669" stroke-width="2.519"/>
+
+            <!-- Hidden Continuous Take-off & Circuit Track -->
+            <path id="take-off" d="m244 233.3h168.2c134.3 0 135-180.3 0-180.3h-288.5c-97.93 0-108.7 157.7 0 157.7h173.9" fill="none" stroke="none"/>
+
+            <!-- Animated Aircraft -->
+            <use href="#takeoff-plane-icon" fill="var(--accent, #0284c7)">
+              <animateMotion dur="12s"
+                             repeatCount="indefinite"
+                             rotate="auto"
+                             calcMode="spline"
+                             keyTimes="0; 0.14; 0.85; 1"
+                             keyPoints="0; 0.09; 0.85; 1"
+                             keySplines="0.42 0 1 1; 0 0 1 1; 0 0 1 1">
+                <mpath href="#take-off"/>
+              </animateMotion>
+              <animate attributeName="opacity"
+                       values="0; 1; 1; 0"
+                       keyTimes="0; 0.04; 0.91; 1"
+                       dur="12s"
+                       repeatCount="indefinite"/>
+            </use>
+          </g>
+
+          <!-- MANOEUVRE & ALTITUDE LABELS (Upright, repositioned on flip) -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)" text-anchor="middle">
+            <text id="to-lbl-start" x="181" y="238.0">Start</text>
+            <text id="to-lbl-end" x="318" y="214.9">End</text>
+            <text id="to-lbl-alt" x="66" y="42.7">100-150 ft</text>
+            <text id="to-lbl-wind" x="502" y="42.7">Wind</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="callout danger">
+        <strong>Instant-Fail Watch-Out:</strong> Never taxi out from inside the pits area — always carry the model past the pit boundary before taxiing or placing it on the strip. Safely aborting a take-off is permitted, but more than two aborted attempts will usually count as a fail.
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Confirm the wind direction and choose the matching into-wind take-off and circuit direction.</li>
+            <li>Check the sky and strip are clear, call before stepping onto the runway, and set the model with generous rollout room ahead.</li>
+            <li>Return to the pilot box, check again, call <em>"Taking off!"</em>, and open throttle smoothly while steering straight with rudder across your front.</li>
+            <li>Let flying speed build before gently rotating into a steady climb appropriate for the airframe.</li>
+            <li>At <strong>100–150 ft</strong>, ease power back to cruise, turn smoothly onto crosswind/downwind, and complete the circuit back over the runway into wind.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Accurate wind assessment, clear calls, straight rollout away from people/pits/flight line, steady climb angle, and reducing throttle after climb-out.</li>
+            <li><strong>Fail points:</strong> Taxiing from inside the pits, yanking the model off the ground too early (near stall), climbing with a rough/sick engine, or leaving full throttle pinned for the whole flight.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-d" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(d)</span>
+          <h2>Figure of Eight (Into-Wind Entry, Crossover in Front &amp; Away)</h2>
+        </div>
+        <span class="sec-meta">Height: 100–150 ft constant · Centred on pilot</span>
+      </div>
+      <p>Enter into wind parallel to the flight line from the downwind end of the strip. Turn <strong>1/4 of a circle away from yourself</strong>, roll cleanly into a <strong>full 360° circle</strong> in the opposite direction so the crossover sits directly in front of you flying away, then reverse bank to fly the final <strong>3/4 circle</strong> back onto your original into-wind track.</p>
+
+      <div id="diagram-fig8" class="diagram-card">
+        <div class="diagram-toolbar">
+          <span class="diagram-title">Figure of Eight — Flight Path</span>
+          <label for="fig8-wind-select" class="wind-control">
+            Wind:
+            <select id="fig8-wind-select" onchange="setAllWinds(this.value)">
+              <option value="right" selected>From Right (←)</option>
+              <option value="left">From Left (→)</option>
+            </select>
+          </label>
+        </div>
+
+        <svg id="fig8-svg" class="diagram" viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BMFA Fixed-Wing A Certificate Figure of Eight flight path diagram">
+          <defs>
+            <path id="plane-icon" d="m-1.451-18.43-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.115-0.7557-0.07453-0.301-0.5448-0.5999-1.115-0.7557-0.01454-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8725-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+          </defs>
+
+          <!-- FIXED SITE ELEMENTS (Never flipped) -->
+          <rect x="164.6" y="184.5" width="235.5" height="86.78" fill="var(--runway-fill, rgba(34, 197, 94, 0.14))"/>
+          <path d="m43.88 270.2h477" fill="none" stroke="var(--text, #0f172a)" stroke-dasharray="13.0883, 13.0883" stroke-dashoffset="4.908" stroke-linejoin="round" stroke-width="3.272"/>
+          <g fill="var(--accent, #0284c7)" transform="matrix(3.636 0 0 3.636 40.2 0)">
+            <path d="m66.61 75.58a5.338 5.338 0 0 0-5.338 5.28h0.9001a4.439 4.439 0 0 1 4.438-4.381 4.439 4.439 0 0 1 4.438 4.381h0.9001a5.338 5.338 0 0 0-5.338-5.28z"/>
+            <path d="m69.4 80.92a2.789 2.789 0 0 1-2.789 2.789 2.789 2.789 0 0 1-2.789-2.789 2.789 2.789 0 0 1 2.789-2.789 2.789 2.789 0 0 1 2.789 2.789z"/>
+          </g>
+
+          <!-- FIXED FLIGHT LINE LABEL -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)">
+            <text x="70.85" y="284.32">Flight Line</text>
+          </g>
+
+          <!-- MANOEUVRE ELEMENTS (Mirrored horizontally around x = 283.5 when flipped) -->
+          <g id="fig8-manoeuvre">
+            <!-- Directional Arrowheads -->
+            <path transform="translate(0,-10)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--path-1, #15803d)"/>
+            <path transform="matrix(-1,0,0,1,390,-10)" d="m205 52-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--path-3, #dc2626)"/>
+            <path transform="translate(0,-10)" d="m382.5 52-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--path-2, #b45309)"/>
+            <path transform="translate(340,-10)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--path-3, #dc2626)"/>
+
+            <!-- Static Aircraft Markers -->
+            <g fill="var(--accent, #0284c7)">
+              <path d="m69.56 198.7-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7456l-1.456-7.241-3.048-0.1583 0.2773 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2773 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2617-0.2472 0.489-0.6087 0.6716-1.12-0.05486 2.1 0.2068 3.641 0.4053 3.756 0.1896-0.217 0.2819-1.67 0.2946-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7557-0.07467-0.301-0.5448-0.5999-1.114-0.7557-0.01273-2.002-0.105-3.455-0.2946-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1826-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m500.1 198.3-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7456l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7556-0.0745-0.301-0.5448-0.5999-1.114-0.7557-0.0145-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m310 43.75 7.411 15.8c-2.263 1.996-4.997 4.428-8.306 7.394l-5.591-4.826-2.504 1.744 4.006 4.707 2.215 0.05646c-0.8518 0.765-1.738 1.562-2.661 2.393l0.4464 0.5749c1.033-0.6883 2.025-1.35 2.977-1.986l-0.4938 2.16 3.568 5.047 2.31-1.994-3.291-6.612c3.692-2.471 6.726-4.518 9.22-6.216l13.47 11.09 3.877-3.01-7.89-10.16 1.188-0.9226-0.5826-0.7503-1.188 0.9226-1.677-2.159c4.483-3.198 4.452-3.482 4.741-3.975 0.0551-0.3557 0.0127-0.7807-0.1562-1.296 1.244 1.692 2.396 2.749 2.624 2.718 0.0167-0.2877-0.8016-1.492-2.019-3.081 0.3544-0.4724 0.5424-0.9968 0.4168-1.28-0.2436-0.1919-0.7982-0.1397-1.344 0.08689-1.238-1.573-2.202-2.664-2.485-2.719-0.0863 0.2125 0.6524 1.59 1.983 3.215-0.4576-0.2915-0.8588-0.4377-1.217-0.4724-0.5486 0.1589-0.8167 0.05744-5.025 3.609l-1.677-2.159 1.188-0.9226-0.5826-0.7503-1.188 0.9226-7.89-10.16z"/>
+              <path d="m450.4 198.6-10.56-13.89c1.794-2.427 3.956-5.378 6.569-8.972l6.479 3.545 2.083-2.231-4.905-3.761-2.177 0.4097c0.6722-0.9268 1.372-1.892 2.1-2.898l-0.557-0.4684c-0.8659 0.8898-1.697 1.745-2.494 2.566l0.0291-2.215-4.548-4.186-1.84 2.435 4.606 5.774c-3.092 3.191-5.628 5.829-7.71 8.013l-15.5-8.018-3.159 3.757 9.847 8.278-0.968 1.151 0.7272 0.6113 0.968-1.151 2.092 1.759c-3.712 4.067-3.622 4.339-3.802 4.881 0.0218 0.3594 0.1512 0.766 0.4248 1.235-1.572-1.393-2.92-2.185-3.136-2.107 0.0443 0.2846 1.097 1.29 2.621 2.588-0.2472 0.5363-0.321 1.088-0.1389 1.339 0.2785 0.1366 0.8098-0.0309 1.296-0.3668 1.542 1.277 2.712 2.143 3 2.137 0.0396-0.2258-0.9716-1.418-2.614-2.727 0.5085 0.1891 0.9316 0.2477 1.289 0.2064 0.503-0.2705 0.7864-0.2277 4.156-4.584l2.092 1.759-0.968 1.151 0.7271 0.6113 0.968-1.151 9.847 8.278z"/>
+              <path d="m136.4 95.38-12.18-12.49c1.483-2.628 3.268-5.822 5.421-9.709l6.864 2.726 1.794-2.469-5.328-3.133-2.111 0.6731c0.5537-1.002 1.13-2.046 1.729-3.133l-0.6103-0.3966c-0.7506 0.9891-1.471 1.939-2.162 2.852l-0.2419-2.202-5.026-3.598-1.528 2.642 5.278 5.167c-2.678 3.546-4.872 6.474-6.672 8.896l-16.36-6.061-2.675 4.115 10.79 7.011-0.8198 1.261 0.7965 0.5177 0.8198-1.261 2.292 1.49c-3.187 4.491-3.063 4.75-3.176 5.31 0.0646 0.3541 0.2438 0.7417 0.5727 1.173-1.731-1.19-3.165-1.811-3.37-1.707 0.0786 0.2772 1.246 1.146 2.918 2.248-0.1799 0.5625-0.1855 1.12 0.0265 1.346 0.293 0.1014 0.7999-0.1299 1.241-0.5226 1.685 1.08 2.954 1.795 3.239 1.754 0.0116-0.229-1.138-1.288-2.928-2.387 0.5279 0.1254 0.9549 0.1318 1.305 0.047 0.4662-0.33 0.7526-0.3223 3.563-5.058l2.292 1.49-0.8198 1.261 0.7965 0.5177 0.8198-1.261 10.79 7.011z"/>
+              <path d="m246.7 175.8 9.006 14.95c-2.044 2.22-4.512 4.922-7.496 8.214l-6.06-4.222-2.31 1.994 4.472 4.267 2.209-0.1731c-0.768 0.8491-1.567 1.734-2.399 2.656l0.5035 0.5256c0.9567-0.7915 1.875-1.552 2.756-2.283l-0.2677 2.199 4.071 4.651 2.091-2.223-3.958-6.236c3.417-2.84 6.222-5.189 8.528-7.137l14.55 9.639 3.544-3.395-8.899-9.29 1.086-1.041-0.6572-0.686-1.086 1.041-1.891-1.974c4.128-3.644 4.068-3.924 4.305-4.444 0.0182-0.3595-0.0679-0.7778-0.2895-1.273 1.413 1.554 2.668 2.486 2.891 2.432-0.0131-0.2879-0.9516-1.401-2.327-2.855 0.3036-0.5066 0.4363-1.048 0.282-1.317-0.2621-0.1657-0.8084-0.0563-1.328 0.2253-1.394-1.437-2.466-2.422-2.753-2.448-0.0639 0.2202 0.8134 1.514 2.306 2.993-0.4853-0.2426-0.8995-0.3465-1.26-0.3439-0.5292 0.2148-0.8063 0.1418-4.625 4.11l-1.891-1.974 1.086-1.041-0.6571-0.686-1.086 1.041-8.899-9.29z"/>
+            </g>
+
+            <!-- Figure of Eight Circles & Legs -->
+            <g stroke-dashoffset="1.5" stroke-linejoin="round" stroke-width="3.636">
+              <path d="m282 129.6c0 15.48-4.091 30.01-11.25 42.55a22.61 22.61 0 0 1 2.478 2.223c4.917-8.448 8.485-17.77 10.41-27.69-1.074-5.529-1.636-11.24-1.636-17.08zm-42.87 74.37c-12.65 7.331-27.35 11.53-43.03 11.53h24.01c7.535-2.104 14.67-5.173 21.26-9.065a22.61 22.61 0 0 1-2.239-2.463z" fill="var(--path-1, #15803d)"/>
+              <path d="m196.1 40.47c-23.32 0-44.56 8.965-60.45 23.63a22.61 22.61 0 0 1 2.587 2.04c15.26-13.92 35.57-22.4 57.86-22.4 47.46 0 85.9 38.44 85.9 85.9 0-5.842 0.5625-11.55 1.636-17.08-7.975-41.06-44.15-72.09-87.54-72.09zm-84.85 61.68c-2.806 8.661-4.323 17.9-4.323 27.49 0 40.91 27.58 75.41 65.16 85.9h24.01c-47.46 0-85.9-38.44-85.9-85.9 0-9.06 1.401-17.79 3.998-25.99a22.61 22.61 0 0 1-2.948-1.505z" fill="var(--path-3, #dc2626)"/>
+              <path d="m285.2 129.6c0 5.842-0.5625 11.55-1.636 17.08 6.446 33.19 31.31 59.82 63.52 68.82h23.8c-47.36-0.1132-85.69-38.51-85.69-85.9z" fill="var(--path-2, #b45309)"/>
+              <path d="m285.2 129.4h-3.273c-1.8e-4 0.0751 0 0.1503 0 0.2254 0 5.842 0.5626 11.55 1.636 17.08 1.074-5.529 1.636-11.24 1.636-17.08 0-0.0752 1.9e-4 -0.1503 0-0.2254z" fill="var(--path-1, #15803d)"/>
+              <path d="m371.1 40.47c-11.91 0-23.27 2.336-33.66 6.576a22.61 22.61 0 0 1 1.569 2.886c9.913-3.991 20.74-6.189 32.09-6.189 47.46 0 85.9 38.44 85.9 85.9 0 12.52-2.677 24.42-7.491 35.15a22.61 22.61 0 0 1 2.7 1.941c5.177-11.3 8.064-23.86 8.064-37.09 0-49.23-39.94-89.17-89.17-89.17zm-69.74 33.61c-8.777 11-15.01 24.12-17.79 38.47 1.074 5.529 1.636 11.24 1.636 17.08 0-20.12 6.906-38.61 18.48-53.25a22.61 22.61 0 0 1-2.32-2.309zm119.8 125.4c-14.04 10.08-31.24 16.03-49.84 16.07h23.8c10.38-2.897 19.99-7.626 28.47-13.81a22.61 22.61 0 0 1-2.433-2.256z" fill="var(--path-2, #b45309)"/>
+            </g>
+            <g stroke-dashoffset="5.669" stroke-linejoin="round">
+              <path d="m196.1 218.8c-6.646 0-13.08-1.14-19.19-3.273h-87.63v3.273z" fill="var(--path-1, #15803d)" stroke-width="3.25"/>
+              <g stroke-width="3.636">
+                <path d="m220.1 215.5h-48.02c7.64 2.133 15.69 3.273 24.01 3.273s16.37-1.14 24.01-3.273z" fill="var(--path-1, #15803d)"/>
+                <path d="m370.7 218.8c-8.173-0.037-16.09-1.175-23.6-3.273h-127c-7.64 2.133-15.69 3.273-24.01 3.273z" fill="var(--path-3, #dc2626)"/>
+                <path d="m395.1 215.5h-48.02c7.514 2.098 15.43 3.236 23.6 3.273h0.8229c8.173-0.037 16.09-1.175 23.6-3.273z" fill="var(--path-2, #b45309)"/>
+                <path d="m395.1 215.5c-7.514 2.098-15.43 3.236-23.6 3.273h101v-3.273z" fill="var(--path-3, #dc2626)"/>
+              </g>
+              <path d="m285.2 129.4c-0.0142-5.764-0.5764-11.4-1.636-16.86-1.06 5.458-1.622 11.09-1.636 16.86z" fill="var(--path-2, #b45309)" stroke-width="3.272"/>
+            </g>
+
+            <!-- Wind Arrow -->
+            <path d="m495 22.86-22.71 15.32 22.71 15.32v-5.835h24.52v-18.96h-24.52z" fill="none" stroke="var(--text, #0f172a)" stroke-dashoffset="5.669" stroke-width="2.519"/>
+
+            <!-- Hidden Continuous Flight Track & Animated Aircraft -->
+            <path id="fig8-track" d="m90.71 217 109.7 0.2405c29.76 0 83.45-31.09 83.45-87.54 0-56.44 49.48-87.24 86.33-87.29 36.85-0.05886 87.56 26.81 88.5 84.41 0.9341 57.6-45.69 89.97-87.93 89.97-42.24 0-87.62-34.98-87.62-89.49 0-54.51-46.76-85.37-87.54-85.37-40.77 0-87.29 35.48-87.29 88.5 0 53.02 45.64 86.09 86.57 86.09l277.8 0.2405" fill="none" stroke="none"/>
+
+            <use href="#plane-icon" fill="var(--accent, #0284c7)">
+              <animateMotion dur="10s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#fig8-track"/>
+              </animateMotion>
+              <animate attributeName="opacity"
+                       values="0; 1; 1; 0"
+                       keyTimes="0; 0.08; 0.92; 1"
+                       dur="10s"
+                       repeatCount="indefinite"/>
+            </use>
+          </g>
+
+          <!-- MANOEUVRE & ALTITUDE LABELS (Upright, repositioned on flip) -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" text-anchor="middle">
+            <text id="lbl-start" x="95" y="248.5" fill="var(--path-1, #15803d)">Start and 1/4 circle</text>
+            <text id="lbl-loop2" x="196" y="133.5" fill="var(--path-3, #dc2626)">2nd 3/4 circle</text>
+            <text id="lbl-loop1" x="371" y="132.5" fill="var(--path-2, #b45309)">1st full circle</text>
+            <text id="lbl-end" x="470" y="247.4" fill="var(--path-3, #dc2626)">End</text>
+            <text id="lbl-alt" x="66" y="42.7" fill="var(--text, #0f172a)">100-150 ft</text>
+            <text id="lbl-wind" x="502" y="42.7" fill="var(--text, #0f172a)">Wind</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Establish a level, into-wind run at <strong>100–150 ft</strong> parallel to the flight line.</li>
+            <li>Start turning away from the flight line early enough so that after <strong>90° (1/4 circle)</strong> the aircraft is directly in front of you heading away.</li>
+            <li>Reverse bank smoothly (no straight flat segment in the middle) and fly a <strong>full 360° circle</strong>, adjusting bank angle for wind so the ground track stays round.</li>
+            <li>Pass through the same centre crossover point flying away again, reverse bank, and complete the remaining <strong>270° (3/4 circle)</strong> back onto the original into-wind line over the strip.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Steady height throughout, continuous bank (no flat spots), two equal-sized circles centred in front of you, and active wind correction.</li>
+            <li><strong>Fail points:</strong> Turning too late (pushing the whole figure downwind), flying the crossover <em>towards</em> yourself instead of away, losing or gaining major altitude in turns, or flying two lop-sided ovals.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-e" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(e)</span>
+          <h2>Rectangular Circuit, Final Approach &amp; Safe Go-Around Decision</h2>
+        </div>
+        <span class="sec-meta">Height: 100–150 ft descending on base &amp; final</span>
+      </div>
+      <p>Before committing to land, briefly glance at the designated strip while flying to confirm it is completely clear of people or obstructions. Call <em>"Landing"</em> on an upwind pass, fly a neat rectangular circuit parallel to the flight line, and judge your descent smoothly onto final approach.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(e)">
+        <span class="call-chip">Call: "Landing!" (on upwind pass after checking strip)</span>
+        <span class="call-chip">Call: "Going around!" (if safety hazard appears)</span>
+      </div>
+
+      <div id="diagram-landing" class="diagram-card">
+        <div class="diagram-toolbar">
+          <span class="diagram-title">Rectangular Approach &amp; Landing — Flight Path</span>
+          <label for="landing-wind-select" class="wind-control">
+            Wind:
+            <select id="landing-wind-select" onchange="setAllWinds(this.value)">
+              <option value="right" selected>From Right (←)</option>
+              <option value="left">From Left (→)</option>
+            </select>
+          </label>
+        </div>
+
+        <svg id="landing-svg" class="diagram" viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BMFA Fixed-Wing A Certificate Rectangular Approach and Landing flight path diagram">
+          <defs>
+            <path id="landing-plane-icon" d="m-1.451-18.43-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.115-0.7557-0.07453-0.301-0.5448-0.5999-1.115-0.7557-0.01454-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8725-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+          </defs>
+
+          <!-- FIXED SITE ELEMENTS (Never flipped) -->
+          <rect x="164.6" y="184.5" width="235.5" height="86.78" fill="var(--runway-fill, rgba(34, 197, 94, 0.14))"/>
+          <path d="m43.88 270.2h477" fill="none" stroke="var(--text, #0f172a)" stroke-dasharray="13.0883, 13.0883" stroke-dashoffset="4.908" stroke-linejoin="round" stroke-width="3.272"/>
+          <g fill="var(--accent, #0284c7)" transform="matrix(3.636 0 0 3.636 40.2 0)">
+            <path d="m66.61 75.58a5.338 5.338 0 0 0-5.338 5.28h0.9001a4.439 4.439 0 0 1 4.438-4.381 4.439 4.439 0 0 1 4.438 4.381h0.9001a5.338 5.338 0 0 0-5.338-5.28z"/>
+            <path d="m69.4 80.92a2.789 2.789 0 0 1-2.789 2.789 2.789 2.789 0 0 1-2.789-2.789 2.789 2.789 0 0 1 2.789-2.789 2.789 2.789 0 0 1 2.789 2.789z"/>
+          </g>
+
+          <!-- FIXED FLIGHT LINE LABEL -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)">
+            <text x="70.85" y="284.32">Flight Line</text>
+          </g>
+
+          <!-- MANOEUVRE ELEMENTS (Mirrored horizontally around x = 281.4 when flipped) -->
+          <g id="landing-manoeuvre">
+            <!-- Circuit Track & Final Arrowhead -->
+            <path d="m116.7 53.09c-21.19 0-38.4 17.21-38.4 38.4v32.87c0.6814-0.07 1.366-0.1052 2.051-0.1055 0.4502-1.3e-4 0.9004 0.0148 1.35 0.0449v-32.81c0-19.35 15.65-35 35-35h130.2c-0.0245-0.4032-0.0369-0.807-0.0371-1.211-1e-4 -0.7314 0.0397-1.462 0.1191-2.189zm170.3 0c0.0795 0.7271 0.1192 1.458 0.1191 2.189 4.3e-4 0.4039-0.0113 0.8077-0.0352 1.211h25.4v-3.4zm111.6 0v3.4h46.55c19.35 0 35 15.65 35 35v21.48c0.374-0.0209 0.7485-0.0313 1.123-0.0312 0.7616 4.6e-4 1.523 0.0441 2.279 0.1309v-21.58c0-21.19-17.21-38.4-38.4-38.4zm84.95 99.97c-0.7567 0.0861-1.518 0.1291-2.279 0.1289-0.3746 4e-5 -0.7491-0.0104-1.123-0.0312v20.87c0 19.35-15.65 35-35 35h-200.1v3.4h200.1c21.19 0 38.4-17.21 38.4-38.4zm-405.3 11.34v32.25c0 21.19 17.21 38.4 38.4 38.4h1.529v-3.402h-1.529c-19.35 0-35-15.65-35-35v-32.19c-0.4492 0.0301-0.8994 0.0451-1.35 0.0449-0.6849-2.4e-4 -1.369-0.0354-2.051-0.1055zm130.7 67.25v3.402h91.19v-3.402z" fill="var(--text, #0f172a)"/>
+            <path transform="translate(192.5 6.352)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--text, #0f172a)"/>
+
+            <!-- Static Aircraft Markers -->
+            <g fill="var(--accent, #0284c7)">
+              <path d="m338.1 214.7-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7456l-1.456-7.241-3.048-0.1583 0.2772 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2772 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2617-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2068 3.641 0.4053 3.756 0.1896-0.217 0.2819-1.67 0.2946-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7557-0.0747-0.301-0.5448-0.5999-1.114-0.7557-0.0127-2.002-0.105-3.455-0.2946-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1826-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m463.3 129.6 17.02 3.837c0.1885 3.012 0.4328 6.663 0.7457 11.09l-7.241 1.456-0.1583 3.048 6.175-0.2774 1.403-1.715c0.0818 1.142 0.1676 2.331 0.2579 3.57h0.7279c0.0902-1.238 0.1761-2.428 0.2579-3.57l1.403 1.715 6.175 0.2774-0.1583-3.048-7.241-1.456c0.3128-4.432 0.5571-8.083 0.7456-11.09l17.02-3.837v-4.908h-12.86v-1.504h-0.95v1.504h-2.734c0.2242-5.502-0.02-5.652-0.2312-6.183-0.2472-0.2618-0.6087-0.489-1.12-0.6716 2.1 0.0549 3.641-0.2069 3.756-0.4053-0.217-0.1894-1.67-0.2818-3.672-0.2945-0.1558-0.5697-0.4547-1.04-0.7556-1.114-0.301 0.0745-0.5999 0.5448-0.7557 1.114-2.002 0.0145-3.455 0.1051-3.672 0.2945 0.1148 0.1985 1.656 0.4601 3.756 0.4053-0.5109 0.1825-0.8724 0.4099-1.12 0.6716-0.211 0.5308-0.4554 0.6803-0.2312 6.183h-2.734v-1.504h-0.9499v1.504h-12.86z"/>
+              <path d="m265.4 73.37 3.837-17.02c3.012-0.1885 6.663-0.4328 11.09-0.7457l1.456 7.241 3.048 0.1583-0.2774-6.175-1.715-1.403c1.142-0.0818 2.331-0.1676 3.57-0.2579v-0.7279c-1.238-0.0902-2.428-0.1761-3.57-0.2579l1.715-1.403 0.2774-6.175-3.048 0.1583-1.456 7.241c-4.432-0.3128-8.083-0.5571-11.09-0.7456l-3.837-17.02h-4.908v12.86h-1.504v0.95h1.504v2.734c-5.502-0.2242-5.652 0.02-6.183 0.2312-0.2618 0.2472-0.489 0.6087-0.6716 1.12 0.0549-2.1-0.2069-3.641-0.4053-3.756-0.1894 0.217-0.2818 1.67-0.2945 3.672-0.5697 0.1558-1.04 0.4547-1.114 0.7556 0.0745 0.301 0.5448 0.5999 1.114 0.7557 0.0145 2.002 0.1051 3.455 0.2945 3.672 0.1985-0.1148 0.4601-1.656 0.4053-3.756 0.1825 0.5109 0.4099 0.8724 0.6716 1.12 0.5308 0.211 0.6803 0.4554 6.183 0.2312v2.734h-1.504v0.9499h1.504v12.86z"/>
+              <path d="m98.62 148.3-17.02-3.837c-0.1885-3.012-0.4328-6.663-0.7457-11.09l7.241-1.456 0.1583-3.048-6.175 0.2774-1.403 1.715c-0.0818-1.142-0.1676-2.331-0.2579-3.57h-0.7279c-0.0902 1.238-0.1761 2.428-0.2579 3.57l-1.403-1.715-6.175-0.2774 0.1583 3.048 7.241 1.456c-0.3128 4.432-0.5571 8.083-0.7456 11.09l-17.02 3.837v4.908h12.86v1.504h0.95v-1.504h2.734c-0.2242 5.502 0.02 5.652 0.2312 6.183 0.2472 0.2618 0.6087 0.489 1.12 0.6716-2.1-0.0549-3.641 0.2069-3.756 0.4053 0.217 0.1894 1.67 0.2818 3.672 0.2945 0.1558 0.5697 0.4547 1.04 0.7556 1.114 0.301-0.0745 0.5999-0.5448 0.7557-1.114 2.002-0.0145 3.455-0.1051 3.672-0.2945-0.1148-0.1985-1.656-0.4601-3.756-0.4053 0.5109-0.1825 0.8724-0.4099 1.12-0.6716 0.211-0.5308 0.4554-0.6803 0.2312-6.183h2.734v1.504h0.9499v-1.504h12.86z"/>
+            </g>
+
+            <!-- Wind Arrow -->
+            <path d="m495 22.86-22.71 15.32 22.71 15.32v-5.835h24.52v-18.96h-24.52z" fill="none" stroke="var(--text, #0f172a)" stroke-dashoffset="5.669" stroke-width="2.519"/>
+
+            <!-- Hidden Continuous Approach & Landing Track -->
+            <path id="Land" d="m199.1 210.7h246.1a36.7 36.7 135 0 0 36.7-36.7v-82.53a36.7 36.7 45 0 0-36.7-36.7h-328.5a36.7 36.7 135 0 0-36.7 36.7v105.2a36.7 36.7 45 0 0 36.7 36.7h222" fill="none" stroke="none"/>
+
+            <!-- Animated Aircraft -->
+            <use href="#landing-plane-icon" fill="var(--accent, #0284c7)">
+              <animateMotion dur="12s"
+                             repeatCount="indefinite"
+                             rotate="auto"
+                             calcMode="spline"
+                             keyTimes="0; 0.65; 0.91; 1"
+                             keyPoints="0; 0.76; 1; 1"
+                             keySplines="0 0 1 1; 0.30 0.38 0.55 1; 0 0 1 1">
+                <mpath href="#Land"/>
+              </animateMotion>
+              <animate attributeName="opacity"
+                       values="0; 1; 1; 0"
+                       keyTimes="0; 0.06; 0.92; 1"
+                       dur="12s"
+                       repeatCount="indefinite"/>
+            </use>
+          </g>
+
+          <!-- MANOEUVRE & ALTITUDE LABELS (Upright, repositioned on flip) -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)" text-anchor="middle">
+            <text id="ld-lbl-start" x="226" y="215.3">Start</text>
+            <text id="ld-lbl-downwind" x="356" y="59.0">Downwind leg</text>
+            <text id="ld-lbl-base" x="128" y="153.7">Base leg</text>
+            <text id="ld-lbl-final" x="162" y="237.4">Final approach</text>
+            <text id="ld-lbl-landing" x="373" y="249.8">Landing</text>
+            <text id="ld-lbl-alt" x="66" y="42.7">100-150 ft</text>
+            <text id="ld-lbl-wind" x="502" y="42.7">Wind</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="callout warn">
+        <strong>Go-Around Decision Rule:</strong> If a genuine safety issue arises (for example, someone walks onto the strip), abort smoothly, call <em>"Going around!"</em>, climb away safely, and repeat the circuit — the examiner will allow this. Aborting purely due to a poorly judged approach, however, indicates insufficient preparation and may result in a fail.
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Glance down to confirm the runway is empty — never call <em>"Landing"</em> while someone is on the strip who might not hear you.</li>
+            <li>Call <em>"Landing!"</em> while flying into wind across the strip at <strong>100–150 ft</strong>.</li>
+            <li>Fly four clear straight legs linked by smooth 90° turns, keeping the downwind leg parallel to the runway.</li>
+            <li>Reduce power smoothly on late downwind / base leg, turn onto final aligned with the strip centre, and control glide slope with throttle and airspeed with elevator.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Active visual check of strip, crisp rectangular geometry, parallel downwind track, sensible throttle management, and well-lined-up final approach.</li>
+            <li><strong>Fail points:</strong> Calling landing while the strip is occupied, turning the rectangle into a loose oval, coming in way too fast/high, or drifting behind the flight line on final.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-f" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(f)</span>
+          <h2>Smooth Landing in Designated Area, Field Calls &amp; Retrieval</h2>
+        </div>
+        <span class="sec-meta">Touchdown &amp; turnaround · See <a href="#diagram-landing">Landing Diagram ↑</a></span>
+      </div>
+      <p>Complete the rectangular approach from <a href="#a-e">A(e)</a> with a controlled touchdown inside the designated landing area, then safely recover or reposition your aircraft for the second take-off.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(f)">
+        <span class="call-chip">Call: "Walking onto strip / Retrieving!"</span>
+        <span class="call-chip">Call: "Clear of strip!"</span>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Hold the wings level over the strip, reduce power to idle, and flare smoothly as the aircraft settles onto its wheels inside the agreed landing zone.</li>
+            <li>Keep steering straight on rollout until the model stops safely away from the flight line.</li>
+            <li>If taxiing back is safe and allowed by club rules, taxi gently to reposition; otherwise check the air is clear, call loudly before walking onto the runway, and retrieve the model.</li>
+            <li>Give the airframe a quick visual check (undercarriage, prop, wing bolts, surfaces) before lining up for <a href="#a-g">A(g)</a>.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Watch-Outs</h3>
+          <ul>
+            <li><strong>Minor tip-over / nose-over:</strong> Even a neat landing on grass can occasionally tip a model onto its nose. Return the model to the pits for a full inspection before continuing; the examiner will judge whether it was bad luck or pilot error.</li>
+            <li><strong>Stopped IC engine:</strong> Retrieve the model safely and restart it under full pit safety/restraint conditions.</li>
+            <li><strong>Common fail points:</strong> Landing outside the designated zone, heavy bounced/uncontrolled arrival, or walking onto the strip without checking the sky and calling.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-g" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(g)</span>
+          <h2>Second Take-Off Into Wind &amp; Climb to Circuit Height</h2>
+        </div>
+        <span class="sec-meta">Height: 100–150 ft · See <a href="#diagram-takeoff">Take-Off Diagram ↑</a></span>
+      </div>
+      <p>Reposition cleanly on the designated strip and demonstrate consistency with a second straight, controlled rolling take-off into wind, climbing steadily to <strong>100–150 ft</strong> and completing a circuit back over the strip. The flight path mirrors <a href="#diagram-takeoff">the Take-Off &amp; Circuit diagram in A(c)</a>.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(g)">
+        <span class="call-chip">Call: "Entering runway" (if repositioning on foot)</span>
+        <span class="call-chip">Call: "Taking off!"</span>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Verify wind hasn't shifted since your first take-off and confirm the strip and approach path are clear.</li>
+            <li>Place or taxi the aircraft (never from inside the pits) with plenty of runway ahead, parallel to the flight line.</li>
+            <li>Call <em>"Taking off!"</em>, accelerate smoothly into wind, let airspeed build, and lift off cleanly into a steady climb to 100–150 ft.</li>
+            <li>Throttle back to cruise and complete your chosen circuit shape back over the runway into wind ready to set up for the reverse circuit.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li>Demonstrates repeatability — not a one-off lucky first take-off.</li>
+            <li>Same strict safety rules apply: zero pit taxiing (instant fail), no drifting towards people or flight line, and no more than two aborted take-offs.</li>
+            <li>Remember to reposition cleanly with a positioning circuit before reversing direction in <a href="#a-h">A(h)</a>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-h" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(h)</span>
+          <h2>Rectangular Circuit in Opposite Direction (Downwind Circuit &amp; Calls)</h2>
+        </div>
+        <span class="sec-meta">Height: 100–150 ft constant · Opposite direction</span>
+      </div>
+      <p>Demonstrate comfortable control flying the circuit the other way round. After checking airspace and announcing your direction change, enter from the upwind end and fly a neat rectangular <strong>downwind circuit</strong> centred on yourself and parallel to the flight line, then call and return to normal circuit direction afterwards.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(h)">
+        <span class="call-chip">Call: "Reversing circuit direction!"</span>
+        <span class="call-chip">Call: "Returning to normal circuit!"</span>
+      </div>
+
+      <div id="diagram-reverse" class="diagram-card">
+        <div class="diagram-toolbar">
+          <span class="diagram-title">Opposite (Reverse) Circuit — Flight Path</span>
+          <label for="reverse-wind-select" class="wind-control">
+            Wind:
+            <select id="reverse-wind-select" onchange="setAllWinds(this.value)">
+              <option value="right" selected>From Right (←)</option>
+              <option value="left">From Left (→)</option>
+            </select>
+          </label>
+        </div>
+
+        <svg id="reverse-svg" class="diagram" viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BMFA Fixed-Wing A Certificate Opposite Circuit flight path diagram">
+          <defs>
+            <path id="reverse-plane-icon" d="m-1.451-18.43-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.115-0.7557-0.07453-0.301-0.5448-0.5999-1.115-0.7557-0.01454-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8725-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+          </defs>
+
+          <!-- FIXED SITE ELEMENTS (Never flipped) -->
+          <rect x="164.6" y="184.5" width="235.5" height="86.78" fill="var(--runway-fill, rgba(34, 197, 94, 0.14))"/>
+          <path d="m43.88 270.2h477" fill="none" stroke="var(--text, #0f172a)" stroke-dasharray="13.0883, 13.0883" stroke-dashoffset="4.908" stroke-linejoin="round" stroke-width="3.272"/>
+          <g fill="var(--accent, #0284c7)" transform="matrix(3.636 0 0 3.636 40.2 0)">
+            <path d="m66.61 75.58a5.338 5.338 0 0 0-5.338 5.28h0.9001a4.439 4.439 0 0 1 4.438-4.381 4.439 4.439 0 0 1 4.438 4.381h0.9001a5.338 5.338 0 0 0-5.338-5.28z"/>
+            <path d="m69.4 80.92a2.789 2.789 0 0 1-2.789 2.789 2.789 2.789 0 0 1-2.789-2.789 2.789 2.789 0 0 1 2.789-2.789 2.789 2.789 0 0 1 2.789 2.789z"/>
+          </g>
+
+          <!-- FIXED FLIGHT LINE LABEL -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)">
+            <text x="70.85" y="284.32">Flight Line</text>
+          </g>
+
+          <!-- MANOEUVRE ELEMENTS (Mirrored horizontally around x = 280 when flipped) -->
+          <g id="reverse-manoeuvre">
+            <!-- Circuit Track & Exit Arrowhead -->
+            <path transform="translate(-.01429)" d="m115 53.45c-21.11 1e-6 -38.26 17.15-38.26 38.26v18.06a20.13 20.13 0 0 1 1.84-0.08399 20.13 20.13 0 0 1 1.562 0.06055v-18.03c0-19.27 15.59-34.86 34.86-34.86h148.7a20.13 20.13 0 0 1-0.06445-1.615 20.13 20.13 0 0 1 0.07813-1.787h-148.8zm188.9 0a20.13 20.13 0 0 1 0.07813 1.787 20.13 20.13 0 0 1-0.06445 1.615h141.1c19.27-1e-6 34.86 15.59 34.86 34.86v18.54a20.13 20.13 0 0 1 1.631-0.06641 20.13 20.13 0 0 1 1.77 0.07813v-18.55c0-21.11-17.15-38.26-38.26-38.26h-141.1zm-227.1 96.42v24.29c0 21.11 17.15 38.26 38.26 38.26h142.2v-3.4h-142.2c-19.27 0-34.86-15.59-34.86-34.86v-24.27a20.13 20.13 0 0 1-1.562 0.06054 20.13 20.13 0 0 1-1.84-0.08398zm406.5 0.5059a20.13 20.13 0 0 1-1.77 0.07812 20.13 20.13 0 0 1-1.631-0.0664v23.78c0 19.27-15.59 34.86-34.86 34.86h-132.5v3.4h132.5c21.11 0 38.26-17.15 38.26-38.26v-23.79z" fill="var(--text, #0f172a)"/>
+            <path transform="matrix(-1 0 0 1 420.3 -16.28)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--text, #0f172a)"/>
+
+            <!-- Static Aircraft Markers -->
+            <g fill="var(--accent, #0284c7)">
+              <path d="m276.7 229.2 3.837-17.02c3.012-0.1885 6.663-0.4328 11.09-0.7456l1.456 7.241 3.048 0.1583-0.2772-6.175-1.715-1.403c1.142-0.0818 2.331-0.1676 3.57-0.2579v-0.7279c-1.238-0.0902-2.428-0.1761-3.57-0.2579l1.715-1.403 0.2772-6.175-3.048 0.1583-1.456 7.241c-4.432-0.3128-8.083-0.5571-11.09-0.7457l-3.837-17.02h-4.908v12.86h-1.504v0.95h1.504v2.734c-5.502-0.2242-5.652 0.02-6.183 0.2312-0.2617 0.2472-0.489 0.6087-0.6716 1.12 0.0549-2.1-0.2068-3.641-0.4053-3.756-0.1896 0.217-0.2819 1.67-0.2946 3.672-0.5697 0.1558-1.04 0.4547-1.114 0.7557 0.0747 0.301 0.5448 0.5999 1.114 0.7557 0.0127 2.002 0.105 3.455 0.2946 3.672 0.1985-0.1148 0.4601-1.656 0.4053-3.756 0.1826 0.5109 0.4099 0.8724 0.6716 1.12 0.5308 0.211 0.6803 0.4554 6.183 0.2312v2.734h-1.504v0.9499h1.504v12.86z"/>
+              <path d="m500.1 134.4-17.02-3.837c-0.1885-3.012-0.4328-6.663-0.7457-11.09l7.241-1.456 0.1583-3.048-6.175 0.2774-1.403 1.715c-0.0818-1.142-0.1676-2.331-0.2579-3.57h-0.7279c-0.0902 1.238-0.1761 2.428-0.2579 3.57l-1.403-1.715-6.175-0.2774 0.1583 3.048 7.241 1.456c-0.3128 4.432-0.5571 8.083-0.7456 11.09l-17.02 3.837v4.908h12.86v1.504h0.95v-1.504h2.734c-0.2242 5.502 0.02 5.652 0.2312 6.183 0.2472 0.2618 0.6087 0.489 1.12 0.6716-2.1-0.0549-3.641 0.2069-3.756 0.4053 0.217 0.1894 1.67 0.2818 3.672 0.2945 0.1558 0.5697 0.4547 1.04 0.7556 1.114 0.301-0.0745 0.5999-0.5448 0.7557-1.114 2.002-0.0145 3.455-0.1051 3.672-0.2945-0.1148-0.1985-1.656-0.4601-3.756-0.4053 0.5109-0.1825 0.8724-0.4099 1.12-0.6716 0.211-0.5308 0.4554-0.6803 0.2312-6.183h2.734v1.504h0.9499v-1.504h12.86z"/>
+              <path d="m287.3 36.23-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7456l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7556-0.0745-0.301-0.5448-0.5999-1.114-0.7557-0.0145-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m59.89 126.9 17.02 3.837c0.1885 3.012 0.4328 6.663 0.7457 11.09l-7.241 1.456-0.1583 3.048 6.175-0.2774 1.403-1.715c0.0818 1.142 0.1676 2.331 0.2579 3.57h0.7279c0.0902-1.238 0.1761-2.428 0.2579-3.57l1.403 1.715 6.175 0.2774-0.1583-3.048-7.241-1.456c0.3128-4.432 0.5571-8.083 0.7456-11.09l17.02-3.837v-4.908h-12.86v-1.504h-0.95v1.504h-2.734c0.2242-5.502-0.02-5.652-0.2312-6.183-0.2472-0.2618-0.6087-0.489-1.12-0.6716 2.1 0.0549 3.641-0.2069 3.756-0.4053-0.217-0.1894-1.67-0.2818-3.672-0.2945-0.1558-0.5697-0.4547-1.04-0.7556-1.114-0.301 0.0745-0.5999 0.5448-0.7557 1.114-2.002 0.0145-3.455 0.1051-3.672 0.2945 0.1148 0.1985 1.656 0.4601 3.756 0.4053-0.5109 0.1825-0.8724 0.4099-1.12 0.6716-0.211 0.5308-0.4554 0.6803-0.2312 6.183h-2.734v-1.504h-0.9499v1.504h-12.86z"/>
+            </g>
+
+            <!-- Wind Arrow -->
+            <path d="m495 22.86-22.71 15.32 22.71 15.32v-5.835h24.52v-18.96h-24.52z" fill="none" stroke="var(--text, #0f172a)" stroke-dashoffset="5.669" stroke-width="2.519"/>
+
+            <!-- Hidden Continuous Opposite Circuit Track -->
+            <path id="reverse" transform="translate(-.01429)" d="m262.5 210.7h-147.5a36.56 36.56 45 0 1-36.56-36.56v-82.45a36.56 36.56 135 0 1 36.56-36.56h329.9a36.56 36.56 45 0 1 36.56 36.56v82.45a36.56 36.56 135 0 1-36.56 36.56h-124.2" fill="none" stroke="none"/>
+
+            <!-- Animated Aircraft -->
+            <use href="#reverse-plane-icon" fill="var(--accent, #0284c7)">
+              <animateMotion dur="11s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#reverse"/>
+              </animateMotion>
+              <animate attributeName="opacity"
+                       values="0; 1; 1; 0"
+                       keyTimes="0; 0.08; 0.92; 1"
+                       dur="11s"
+                       repeatCount="indefinite"/>
+            </use>
+          </g>
+
+          <!-- MANOEUVRE & ALTITUDE LABELS (Upright, repositioned on flip) -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)" text-anchor="middle">
+            <text id="rev-lbl-startend" x="283" y="244.3">Start/end</text>
+            <text id="rev-lbl-alt" x="66" y="42.7">100-150 ft</text>
+            <text id="rev-lbl-wind" x="502" y="42.7">Wind</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Check the sky for other traffic, call out your intent to reverse circuit direction, and enter from the upwind end flying downwind parallel to the flight line.</li>
+            <li>Hold a steady <strong>100–150 ft</strong> altitude across all four sides of the rectangle.</li>
+            <li>Fly straight, level legs with smooth 90° turns at each corner — remember ground speed looks faster on the closer downwind pass, so anticipate your corner turns early.</li>
+            <li>Finish over the runway, then check the sky, call out, and transition smoothly back into the normal circuit direction ready to climb for <a href="#a-i">A(i)</a>.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Clear airspace check and calls both entering and leaving the reverse circuit, constant height, parallel upwind/downwind tracks, and symmetry centred on your stance.</li>
+            <li><strong>Fail points:</strong> Reversing direction silently without checking/calling, drifting off-centre downwind, ballooning in turns, or flying over the flight line.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-i" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(i)</span>
+          <h2>Simulated 'Dead Stick' Glide &amp; Landing from ~200 ft</h2>
+        </div>
+        <span class="sec-meta">Start height: ~200 ft into wind · Turn away from line</span>
+      </div>
+      <p>Position the aircraft into wind at approximately <strong>200 ft</strong> over the strip. On the examiner's cue, call <em>"Dead stick!"</em>, cut throttle to its lowest sustainable setting (tick-over for IC, motor off for electric), make your <strong>first turn away from yourself and the flight line</strong>, and glide cleanly to a landing inside the designated strip.</p>
+      <div class="call-chips" aria-label="Standard field calls for A(i)">
+        <span class="call-chip">Call: "Dead stick!" (loudly to alert all pilots)</span>
+        <span class="call-chip">Call: "Retrieving model!" (after landing)</span>
+      </div>
+
+      <div id="diagram-deadstick" class="diagram-card">
+        <div class="diagram-toolbar">
+          <span class="diagram-title">Dead-Stick Landing — Flight Path</span>
+          <label for="deadstick-wind-select" class="wind-control">
+            Wind:
+            <select id="deadstick-wind-select" onchange="setAllWinds(this.value)">
+              <option value="right" selected>From Right (←)</option>
+              <option value="left">From Left (→)</option>
+            </select>
+          </label>
+        </div>
+
+        <svg id="deadstick-svg" class="diagram" viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BMFA Fixed-Wing A Certificate Dead-Stick Landing flight path diagram">
+          <defs>
+            <path id="deadstick-plane-icon" d="m-1.451-18.43-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7457l-1.456-7.241-3.048-0.1583 0.2774 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2774 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2618-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2069 3.641 0.4053 3.756 0.1894-0.217 0.2818-1.67 0.2945-3.672 0.5697-0.1558 1.04-0.4547 1.115-0.7557-0.07453-0.301-0.5448-0.5999-1.115-0.7557-0.01454-2.002-0.1051-3.455-0.2945-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1825-0.5109-0.4099-0.8725-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+          </defs>
+
+          <!-- FIXED SITE ELEMENTS (Never flipped) -->
+          <rect x="164.6" y="184.5" width="235.5" height="86.78" fill="var(--runway-fill, rgba(34, 197, 94, 0.14))"/>
+          <path d="m43.88 270.2h477" fill="none" stroke="var(--text, #0f172a)" stroke-dasharray="13.0883, 13.0883" stroke-dashoffset="4.908" stroke-linejoin="round" stroke-width="3.272"/>
+          <g fill="var(--accent, #0284c7)" transform="matrix(3.636 0 0 3.636 40.2 0)">
+            <path d="m66.61 75.58a5.338 5.338 0 0 0-5.338 5.28h0.9001a4.439 4.439 0 0 1 4.438-4.381 4.439 4.439 0 0 1 4.438 4.381h0.9001a5.338 5.338 0 0 0-5.338-5.28z"/>
+            <path d="m69.4 80.92a2.789 2.789 0 0 1-2.789 2.789 2.789 2.789 0 0 1-2.789-2.789 2.789 2.789 0 0 1 2.789-2.789 2.789 2.789 0 0 1 2.789 2.789z"/>
+          </g>
+
+          <!-- FIXED FLIGHT LINE LABEL -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)">
+            <text x="70.85" y="284.32">Flight Line</text>
+          </g>
+
+          <!-- MANOEUVRE ELEMENTS (Mirrored horizontally around x = 282.35 when flipped) -->
+          <g id="deadstick-manoeuvre">
+            <!-- Glide Track & Final Arrowhead -->
+            <path d="m355 32.24c-27.57-0.9281-47.75 10.12-66.62 21.92-6.549 4.096-12.95 8.276-19.47 12.11a21 21 0 0 1 1.348 3.172c6.751-3.955 13.3-8.252 19.93-12.4 18.76-11.73 38.08-22.3 64.7-21.4 53.33 1.795 106 43.95 104.4 98.66-0.1822 6.26-1.062 12.14-2.57 17.67a21 21 0 0 1 3.084 1.521c1.698-5.964 2.69-12.33 2.887-19.09 1.657-56.93-52.67-100.3-107.7-102.2zm-239.6 29.53c-3.188-0.1173-6.279-0.05744-9.254 0.2168-11.9 1.097-22.06 5.807-28.43 16.33-12.26 20.26-18.75 40.01-17.43 59.63 0.6969 10.38 3.582 20.68 8.885 30.96a21 21 0 0 1 2.785-1.992c-4.959-9.742-7.621-19.45-8.275-29.2-1.257-18.73 4.912-37.76 16.94-57.64 5.781-9.553 14.61-13.67 25.83-14.7 11.22-1.034 24.7 1.195 38.96 4.533 28.51 6.676 59.97 17.82 84.04 14.8 0.5544-0.0695 1.106-0.1445 1.654-0.2246a21 21 0 0 1-1.129-3.277c-0.315 0.04342-0.6303 0.08526-0.9473 0.125-22.65 2.84-54.07-8.002-82.84-14.74-10.79-2.527-21.22-4.472-30.79-4.824zm319.3 125.1c-3.637 3.278-7.611 6.31-11.88 9.107-21.57 14.14-50.61 22.07-80.74 24.37l0.2578 3.391c30.56-2.326 60.1-10.33 82.35-24.91 4.561-2.99 8.813-6.264 12.7-9.826a21 21 0 0 1-2.689-2.125zm-336.6 12.44a21 21 0 0 1-2.611 2.354c10.03 7.166 24.6 12.21 41.32 15.91 20.59 4.559 44.48 6.997 67.22 8.236 17.64 0.9618 34.59 1.199 48.73 1.129v-3.4c-14.08 0.06976-30.97-0.1671-48.54-1.125-22.62-1.233-46.37-3.668-66.67-8.162-16.13-3.571-30.05-8.498-39.45-14.95z" fill="var(--text, #0f172a)"/>
+            <path transform="translate(150.5 -1.952)" d="m114.5 227-15.07 8.703v-8.703-8.703l7.537 4.352z" fill="var(--text, #0f172a)"/>
+
+            <!-- Static Aircraft Markers -->
+            <g fill="var(--accent, #0284c7)">
+              <path d="m289.6 206.1-3.837 17.02c-3.012 0.1885-6.663 0.4328-11.09 0.7456l-1.456-7.241-3.048-0.1583 0.2772 6.175 1.715 1.403c-1.142 0.0818-2.331 0.1676-3.57 0.2579v0.7279c1.238 0.0902 2.428 0.1761 3.57 0.2579l-1.715 1.403-0.2772 6.175 3.048-0.1583 1.456-7.241c4.432 0.3128 8.083 0.5571 11.09 0.7457l3.837 17.02h4.908v-12.86h1.504v-0.95h-1.504v-2.734c5.502 0.2242 5.652-0.02 6.183-0.2312 0.2617-0.2472 0.489-0.6087 0.6716-1.12-0.0549 2.1 0.2068 3.641 0.4053 3.756 0.1896-0.217 0.2819-1.67 0.2946-3.672 0.5697-0.1558 1.04-0.4547 1.114-0.7557-0.0747-0.301-0.5448-0.5999-1.114-0.7557-0.0127-2.002-0.105-3.455-0.2946-3.672-0.1985 0.1148-0.4601 1.656-0.4053 3.756-0.1826-0.5109-0.4099-0.8724-0.6716-1.12-0.5308-0.211-0.6803-0.4554-6.183-0.2312v-2.734h1.504v-0.9499h-1.504v-12.86z"/>
+              <path d="m435.2 158.3 12.47 12.21c-1.422 2.662-3.133 5.896-5.195 9.832l-6.926-2.566-1.736 2.51 5.4 3.008 2.095-0.7218c-0.5304 1.015-1.082 2.072-1.656 3.173l0.6193 0.3824c0.7274-1.006 1.425-1.973 2.095-2.902l0.2928 2.196 5.108 3.48 1.467-2.676-5.396-5.043c2.595-3.607 4.721-6.585 6.464-9.048l16.5 5.681 2.579-4.176-10.95-6.759 0.7904-1.28-0.8083-0.4991-0.7904 1.28-2.326-1.436c3.082-4.564 2.953-4.819 3.052-5.382-0.0727-0.3526-0.2609-0.7359-0.5997-1.16 1.758 1.15 3.207 1.737 3.409 1.629-0.0851-0.2752-1.273-1.117-2.969-2.18 0.1668-0.5666 0.1595-1.124-0.0573-1.345-0.2952-0.0948-0.7967 0.1483-1.229 0.5512-1.711-1.04-2.995-1.726-3.279-1.679-7e-3 0.2292 1.167 1.262 2.983 2.318-0.5306-0.1132-0.9577-0.1097-1.305-0.0168-0.4584 0.3408-0.745 0.3396-3.445 5.139l-2.326-1.436 0.7904-1.28-0.8082-0.4991-0.7904 1.28-10.95-6.759z"/>
+              <path d="m253.6 95.05-2.449-17.28c2.749-1.244 6.076-2.767 10.11-4.631l3.928 6.254 2.906-0.9327-2.449-5.675-2.101-0.7039c1.039-0.4814 2.12-0.9833 3.246-1.507l-0.2581-0.6806c-1.19 0.3547-2.332 0.696-3.429 1.024l1.106-1.92-1.93-5.872-2.794 1.229 1.206 7.287c-4.255 1.279-7.755 2.345-10.64 3.237l-9.624-14.56-4.589 1.74 4.561 12.03-1.406 0.5333 0.3368 0.8883 1.406-0.5333 0.9692 2.556c-5.224 1.741-5.278 2.023-5.699 2.408-0.1571 0.3239-0.2414 0.7425-0.231 1.285-0.6931-1.983-1.484-3.331-1.711-3.368-0.1002 0.2701 0.3286 1.661 1.027 3.538-0.4775 0.3476-0.811 0.7938-0.7742 1.102 0.1764 0.255 0.7221 0.3678 1.31 0.3114 0.7234 1.867 1.323 3.193 1.577 3.329 0.1449-0.1778-0.157-1.712-0.9527-3.656 0.3518 0.413 0.6926 0.6704 1.025 0.8087 0.5711 0.0091 0.7976 0.1846 5.863-1.976l0.9692 2.556-1.406 0.5333 0.3368 0.8882 1.406-0.5333 4.561 12.03z"/>
+              <path d="m99.56 176.1-15.62 7.79c-2.05-2.214-4.547-4.889-7.592-8.125l4.69-5.705-1.804-2.462-4.609 4.119-0.0031 2.216c-0.7853-0.8331-1.604-1.7-2.456-2.603l-0.564 0.4602c0.713 1.017 1.398 1.992 2.057 2.929l-2.171-0.4416-4.96 3.689 2.05 2.262 6.531-3.45c2.56 3.632 4.678 6.615 6.436 9.068l-10.77 13.74 3.103 3.803 9.968-8.133 0.9509 1.165 0.7361-0.6006-0.9509-1.165 2.118-1.728c3.305 4.405 3.589 4.367 4.088 4.644 0.357 0.0466 0.7807-6e-3 1.292-0.1874-1.662 1.285-2.69 2.462-2.654 2.688 0.2879 0.01 1.472-0.8374 3.031-2.093 0.4808 0.343 1.01 0.5182 1.29 0.3858 0.1861-0.248 0.1204-0.8014-0.1191-1.341 1.542-1.277 2.61-2.265 2.659-2.549-0.2145-0.0812-1.574 0.6905-3.166 2.06 0.2805-0.4644 0.4169-0.8691 0.4429-1.228-0.1721-0.5446-0.07724-0.815-3.729-4.937l2.118-1.728 0.9509 1.165 0.736-0.6005-0.9509-1.165 9.968-8.133z"/>
+            </g>
+
+            <!-- Wind Arrow -->
+            <path d="m495 22.86-22.71 15.32 22.71 15.32v-5.835h24.52v-18.96h-24.52z" fill="none" stroke="var(--text, #0f172a)" stroke-dashoffset="5.669" stroke-width="2.519"/>
+
+            <!-- Hidden Continuous Dead-Stick Glide Track -->
+            <path id="dead" d="m342.2 222c60.69-4.619 117.2-31.86 118.8-87.68 1.625-55.82-51.88-98.59-106.1-100.4s-78.99 43.23-125.7 49.08-125.8-43.97-150.1-3.828c-24.29 40.15-25.31 77.57 11.31 116 36.62 38.4 199.7 29.09 199.7 29.09" fill="none" stroke="none"/>
+
+            <!-- Animated Aircraft -->
+            <use href="#deadstick-plane-icon" fill="var(--accent, #0284c7)">
+              <animateMotion dur="12s"
+                             repeatCount="indefinite"
+                             rotate="auto"
+                             calcMode="spline"
+                             keyTimes="0; 0.68; 0.91; 1"
+                             keyPoints="0; 0.78; 1; 1"
+                             keySplines="0 0 1 1; 0.30 0.36 0.55 1; 0 0 1 1">
+                <mpath href="#dead"/>
+              </animateMotion>
+              <animate attributeName="opacity"
+                       values="0; 1; 1; 0"
+                       keyTimes="0; 0.06; 0.92; 1"
+                       dur="12s"
+                       repeatCount="indefinite"/>
+            </use>
+          </g>
+
+          <!-- MANOEUVRE & ALTITUDE LABELS (Upright, repositioned on flip) -->
+          <g font-family="system-ui, -apple-system, sans-serif" font-size="12.83px" fill="var(--text, #0f172a)" text-anchor="middle">
+            <text id="ds-lbl-end" x="230" y="248.6">End</text>
+            <text id="ds-lbl-start" x="378" y="243.6">Example start</text>
+            <text id="ds-lbl-turn" x="410" y="151.0">Initial turn</text>
+            <text id="ds-lbl-alt" x="66" y="42.7">approx 200 ft</text>
+            <text id="ds-lbl-wind" x="502" y="42.7">Wind</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Climb smoothly to around <strong>200 ft</strong> flying into wind above the runway and visually confirm the landing strip is clear.</li>
+            <li>When the examiner calls the cut, shout <em>"Dead stick!"</em> and close throttle to idle/zero immediately.</li>
+            <li>Make your <strong>initial turn away from yourself and the flight line</strong>. You may shape the glide pattern (S-turns, teardrop, or one or more circuits) to match your model's glide ratio and the wind.</li>
+            <li>Keep the nose slightly down for safe gliding airspeed — avoid stretching the glide flat (risking a tip stall) or diving steeply at the last moment.</li>
+            <li>Line up into wind without ever pointing at people or the flight line, touch down under control inside the designated area, and call before retrieving the aircraft.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Prompt loud call, initial turn away from flight line, steady glide rate with smooth turns, wind allowance, safe touchdown in the strip, and safe retrieval call.</li>
+            <li><strong>Fail points:</strong> Turning <em>towards</em> the pilot/pits first, flying directly back at the flight line, stalling by holding the nose too high, touching power without a genuine safety hazard, or missing the designated strip.</li>
+            <li><strong>Safety abort:</strong> As with <a href="#a-e">A(e)</a>, powering up to avoid a runway incursion is permitted; aborting because you misjudged height is likely a fail.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         POST-FLIGHT (A(j) – A(k))
+    ============================================================= -->
+    <div class="phase-heading">Post-Flight Make-Safe &amp; Checks — A(j) to A(k)</div>
+
+    <section id="a-j" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(j)</span>
+          <h2>Model Restraint, Disarm / Engine Stop &amp; Transmitter Off</h2>
+        </div>
+        <span class="sec-meta">Pits · Make-Safe Sequence</span>
+      </div>
+      <p>Once flying is finished, carry or safely recover the model back to the pits and follow a disciplined power-down order so the aircraft is completely inert before leaving it unattended.</p>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li>Engage throttle cut (electric) or stop the IC engine cleanly using throttle cut / fuel cut — never stop a running prop with fingers or unsafe objects.</li>
+            <li>Place the model in a secure pit restraint or cradle facing away from people.</li>
+            <li>Disconnect the main flight battery (and receiver pack if fitted) or switch off the receiver switch on IC models <strong>before</strong> powering down the transmitter.</li>
+            <li>Only once the model is fully powered off and verified safe, switch off your transmitter and confirm the airframe is safe to leave unrestrained.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Calm, consistent make-safe sequence; model always controlled before powering down; transmitter always switched off <em>last</em>.</li>
+            <li><strong>Fail points:</strong> Switching off the transmitter while the receiver/ESC is still live, carrying an armed electric model carelessly through the pits, or leaving a model unrestrained with a running engine.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="a-k" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(k)</span>
+          <h2>Post-Flight Airframe, Control &amp; Battery/Fuel Safety Checks</h2>
+        </div>
+        <span class="sec-meta">Pits · BMFA Handbook Inspection</span>
+      </div>
+      <p>Complete a methodical post-flight inspection before packing away, checking for flight-induced wear, loose hardware, or battery/fuel issues that could compromise the next sortie.</p>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>Step-by-Step Execution</h3>
+          <ol>
+            <li><strong>Airframe &amp; undercarriage:</strong> Check wing mounting bolts/bands, fuselage joints, landing gear mounts, wheels, and propeller/spinner for strikes or cracks.</li>
+            <li><strong>Controls &amp; linkages:</strong> Gently inspect hinges, horns, clevises, and servo security for play or vibration damage.</li>
+            <li><strong>Batteries &amp; fuel:</strong> Check LiPo pack temperature, cell voltage/capacity, and look for puffing or connector damage; for IC models, defuel/plug lines cleanly, wipe oil residue, and secure fuel containers safely.</li>
+            <li><strong>Log &amp; clear the area:</strong> Record flight telemetry and any snags in RC Logger, stow tools/pegs, and check nothing is left behind on the field.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Examiner Criteria &amp; Common Fail Points</h3>
+          <ul>
+            <li><strong>Pass criteria:</strong> Deliberate, unhurried routine confirming the aircraft is sound and safe to pack away or prepare for another flight.</li>
+            <li><strong>Fail points:</strong> Throwing the model straight into the car boot without checking LiPo condition, leaving batteries connected, or ignoring loose linkages/undercarriage damage.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         THEORY & ARTICLE 16 (A(l))
+    ============================================================= -->
+    <div class="phase-heading">Theory &amp; UK Regulatory Competency — A(l)</div>
+
+    <section id="a-l" class="guide-section">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <span class="sec-code">A(l)</span>
+          <h2>Theory: 5+ Safety Questions &amp; BMFA RCC / Article 16 Mandatory Q&amp;A</h2>
+        </div>
+        <span class="sec-meta">Oral Q&amp;A · Required to Pass</span>
+      </div>
+
+      <p>The theory assessment takes place at the end of the practical test and has <strong>two mandatory parts</strong>:</p>
+      <ol style="font-size:.92rem;margin-bottom:.65rem">
+        <li><strong>General Safety Questions (minimum 5):</strong> Chosen by the examiner from the BMFA Member's Handbook, safe practices for your aircraft type, local club/site rules, and UK flying law.</li>
+        <li><strong>Remote Pilot Competency &amp; BMFA Article 16 Authorisation:</strong> Completed via either <strong>Option 1</strong> — showing proof of a current <strong>BMFA RCC</strong> (via the Membership Portal, downloaded copy, or printout, whose pass date the examiner records) — or <strong>Option 2</strong> — answering <strong>5 out of 5</strong> questions correctly from the BMFA Mandatory Questions list (with zero incorrect answers permitted).</li>
+      </ol>
+
+      <div class="callout danger">
+        <strong>Critical Pass Rule:</strong> Regardless of how polished your flying was, failing the safety questions or failing to complete Theory Part 2 (valid BMFA RCC or 5/5 mandatory questions) renders the entire test a fail / unable to be registered.
+      </div>
+
+      <div class="qa-controls print-hide">
+        <button type="button" class="outline" onclick="toggleAllQa(true)">Expand All Q&amp;As</button>
+        <button type="button" class="outline" onclick="toggleAllQa(false)">Collapse All Q&amp;As</button>
+      </div>
+
+      <div class="qa-group-title">Part 1 — General Field Safety &amp; Aircraft Practice Q&amp;A</div>
+
+      <details class="qa-item">
+        <summary>1. What does the BMFA 'SWEETS' pre-flight risk assessment stand for?</summary>
+        <p><strong>Site, Weather, Equipment, Environment, Third parties, and Self.</strong> Working through SWEETS before flying ensures you verify site boundaries and no-fly zones, wind/visibility conditions, airframe and radio readiness, local airspace/obstacles, proximity of spectators or other pilots, and your own fitness and legal compliance to fly.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>2. What is the correct transmitter / receiver power-on and power-off sequence, and why?</summary>
+        <p><strong>Transmitter ON first, Receiver/Model ON second; Receiver/Model OFF first, Transmitter OFF last.</strong> Keeping the transmitter powered whenever the model is live ensures the aircraft never sits uncommanded, prevents unexpected motor starts, and avoids triggering failsafe unintentionally in the pits.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>3. How should an electric model be treated once the flight battery is connected?</summary>
+        <p>Always treat a connected electric motor as <strong>live and capable of starting instantaneously</strong> — equivalent to a running IC engine. Use a dedicated transmitter throttle-cut switch, restrain the model securely, keep hands, clothing, and bystanders well clear of the propeller arc, and never carry an armed model carelessly through the pits.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>4. What checks are required when starting and tuning an IC (glow/petrol) engine in the pits?</summary>
+        <p>Ensure the model is firmly restrained (tail restraint post or competent helper), point the nose safely away from pits/people, verify throttle idle and cut operation, adjust the needle valve from <em>behind</em> the spinning propeller arc, and never taxi out of the pits area.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>5. What key safety rules apply to LiPo flight batteries at the field?</summary>
+        <ul>
+          <li>Inspect packs for swelling, dents, torn insulation, or damaged balance/main leads before and after flights; never charge or fly a damaged pack.</li>
+          <li>Charge only with a LiPo-compatible balance charger on a non-flammable surface / LiPo bag, never unattended, and store packs at storage voltage (~3.85 V/cell).</li>
+          <li>Allow hot packs to cool before recharging, and disconnect the pack immediately after landing once back in the pits.</li>
+        </ul>
+      </details>
+
+      <details class="qa-item">
+        <summary>6. What should you do if you experience a genuine dead-stick or radio/control emergency in flight?</summary>
+        <p>Immediately shout <strong>"Dead stick!"</strong> (or <strong>"No control!"</strong> / <strong>"Heads up!"</strong> if control is lost) loud enough for everyone on the flight line and pits to hear. Other pilots give priority to a dead-stick landing; steer away from people, pits, and no-fly zones, and prioritise human safety over saving the airframe.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>7. Why must you never fly over the pits, car park, or behind the flight line?</summary>
+        <p>The flight line separates active flying airspace from people, parked models, vehicles, and club facilities. Crossing behind the flight line puts people directly beneath a moving aircraft with minimal reaction time if a mechanical or radio failure occurs, and violates both club rules and UK safety obligations.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>8. What must you do if a model causes injury, property damage, or a serious safety incident?</summary>
+        <p>Make the area safe and attend to any injuries (call emergency services if required), secure the aircraft and radio equipment without altering settings unnecessarily, notify the club safety officer / committee promptly, and submit a mandatory occurrence report to the CAA / BMFA where legal reporting thresholds are met.</p>
+      </details>
+
+      <div class="qa-group-title">Part 2 — BMFA RCC &amp; CAA Article 16 Authorisation Mandatory Q&amp;A</div>
+
+      <details class="qa-item">
+        <summary>1. What UK registration IDs are legally required before flying a model aircraft over 250 g (or with a camera)?</summary>
+        <p>You need a valid <strong>UK Flyer ID</strong> (proving pilot competency, or BMFA RCC which registers competency) and a valid <strong>UK Operator ID</strong> (held by the person/organisation responsible for the aircraft, aged 18+). The Operator ID must be clearly displayed on the exterior (or easily accessible compartment without tools) of every aircraft you fly.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>2. What is the BMFA Article 16 Authorisation, and who does it apply to?</summary>
+        <p>It is an Operational Authorisation issued by the UK CAA to the BMFA (and partner associations) allowing compliant members to fly model aircraft under model-flying-specific conditions rather than standard Open Category drone limits — provided you hold current membership, fly within BMFA guidelines, and follow all Article 16 rules and local club site conditions.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>3. What are the altitude rules under the BMFA Article 16 Authorisation?</summary>
+        <p>The standard maximum height is <strong>400 ft (120 m) above the surface</strong>. Under Article 16, fixed-wing model aircraft (excluding multi-rotors) weighing up to 7.5 kg may only exceed 400 ft where specifically permitted by the authorisation (not inside controlled/restricted airspace where prohibited, staying within unaided VLOS, and giving way to all manned aircraft) and always subject to any stricter local club ceiling.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>4. What minimum horizontal separation distances apply under Article 16 from uninvolved people and built-up areas?</summary>
+        <ul>
+          <li>Maintain at least <strong>30 metres</strong> horizontal separation from uninvolved people (reducible to <strong>15 metres</strong> for take-off and landing only, provided it is safe to do so).</li>
+          <li>Never overfly assemblies/crowds of people, and do not fly within <strong>50 metres</strong> of built-up areas (residential, commercial, industrial, or recreational areas) unless specifically exempted for lightweight models under 250 g / club site provisions.</li>
+        </ul>
+      </details>
+
+      <details class="qa-item">
+        <summary>5. What does Visual Line of Sight (VLOS) require under UK regulations?</summary>
+        <p>The remote pilot must maintain <strong>direct, unaided visual contact</strong> with the aircraft at all times (corrective glasses/sunglasses are fine; binoculars or video screens alone are not) so you can clearly judge orientation, distance, and flight path, and avoid collisions with manned aircraft, obstacles, or people.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>6. What rules apply to flying near aerodromes, Flight Restriction Zones (FRZs), or manned aircraft?</summary>
+        <p>You must <strong>not</strong> fly inside a protected aerodrome's Flight Restriction Zone (FRZ) or Runway Protection Zones without explicit permission from the aerodrome Air Traffic Control / Flight Information Service. Full-size manned aircraft always have absolute right of way — descend, steer well clear, or land immediately if manned aircraft approach the site.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>7. What are the legal rules regarding fitness to fly, alcohol, and medication?</summary>
+        <p>You must never act as a remote pilot while impaired by alcohol, drugs, fatigue, or illness/medication that affects judgement or reaction time. Even below road-driving limits, if your ability to operate safely is reduced, you must not fly.</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>8. When is an occurrence report legally required to the UK CAA?</summary>
+        <p>Under UK reporting regulations (and Article 16 conditions), you must report incidents involving <strong>fatal or serious injury</strong> to any person, involvement of a <strong>manned aircraft</strong> (e.g., airprox/collision), or any serious occurrence that endangered aircraft or people (via the CAA ECCAIRS portal and BMFA reporting channels).</p>
+      </details>
+
+      <details class="qa-item">
+        <summary>9. How do you prove BMFA RCC completion on test day, and what happens if you do not have it?</summary>
+        <p>You can show your current BMFA RCC via the BMFA Membership Portal on your phone, a saved electronic download, or a printed copy so the examiner can log your pass date. If you cannot show a valid RCC, you must correctly answer <strong>5 out of 5</strong> questions from the BMFA Mandatory Questions list — missing even one is a fail.</p>
+      </details>
+    </section>
+
+    <footer class="guide-footer">
+      <p style="margin-bottom:.4rem">
+        <strong>Attribution &amp; Official Reference:</strong> This interactive club training guide is paraphrased from the 2026 BMFA RC Achievement Scheme Test Standards Guidance (Part 2: Power Fixed Wing 'A' Certificate / BPC). Because BMFA guidance is reviewed annually, always verify you have the latest official syllabus documents and Part 1 All Tests Guidance at
+        <a href="https://achievements.bmfa.uk" target="_blank" rel="noopener">https://achievements.bmfa.uk</a>.
+      </p>
+      <p class="print-hide" style="margin:0">
+        <a href="/?tab=training">← Back to Training Tab</a> · <a href="/">Logger Home</a> · <a href="/about">About &amp; Privacy</a>
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    function setTakeoffWind(dir) {
+      const gfx = document.getElementById('takeoff-manoeuvre');
+      const flip = (dir === 'left');
+      gfx.setAttribute('transform', flip ? 'translate(564, 0) scale(-1, 1)' : '');
+      document.getElementById('to-lbl-start').setAttribute('x', flip ? '383' : '181');
+      document.getElementById('to-lbl-end').setAttribute('x', flip ? '246' : '318');
+      document.getElementById('to-lbl-alt').setAttribute('x', flip ? '498' : '66');
+      document.getElementById('to-lbl-wind').setAttribute('x', flip ? '62' : '502');
+    }
+
+    function setFig8Wind(dir) {
+      const gfx = document.getElementById('fig8-manoeuvre');
+      const flip = (dir === 'left');
+      gfx.setAttribute('transform', flip ? 'translate(567, 0) scale(-1, 1)' : '');
+      document.getElementById('lbl-start').setAttribute('x', flip ? '472' : '95');
+      document.getElementById('lbl-loop2').setAttribute('x', flip ? '371' : '196');
+      document.getElementById('lbl-loop1').setAttribute('x', flip ? '196' : '371');
+      document.getElementById('lbl-end').setAttribute('x', flip ? '97' : '470');
+      document.getElementById('lbl-alt').setAttribute('x', flip ? '501' : '66');
+      document.getElementById('lbl-wind').setAttribute('x', flip ? '65' : '502');
+    }
+
+    function setLandingWind(dir) {
+      const gfx = document.getElementById('landing-manoeuvre');
+      const flip = (dir === 'left');
+      gfx.setAttribute('transform', flip ? 'translate(562.8, 0) scale(-1, 1)' : '');
+      document.getElementById('ld-lbl-start').setAttribute('x', flip ? '337' : '226');
+      document.getElementById('ld-lbl-downwind').setAttribute('x', flip ? '207' : '356');
+      document.getElementById('ld-lbl-base').setAttribute('x', flip ? '435' : '128');
+      document.getElementById('ld-lbl-final').setAttribute('x', flip ? '401' : '162');
+      document.getElementById('ld-lbl-landing').setAttribute('x', flip ? '190' : '373');
+      document.getElementById('ld-lbl-alt').setAttribute('x', flip ? '497' : '66');
+      document.getElementById('ld-lbl-wind').setAttribute('x', flip ? '61' : '502');
+    }
+
+    function setReverseWind(dir) {
+      const gfx = document.getElementById('reverse-manoeuvre');
+      const flip = (dir === 'left');
+      gfx.setAttribute('transform', flip ? 'translate(560, 0) scale(-1, 1)' : '');
+      document.getElementById('rev-lbl-startend').setAttribute('x', flip ? '277' : '283');
+      document.getElementById('rev-lbl-alt').setAttribute('x', flip ? '494' : '66');
+      document.getElementById('rev-lbl-wind').setAttribute('x', flip ? '58' : '502');
+    }
+
+    function setDeadstickWind(dir) {
+      const gfx = document.getElementById('deadstick-manoeuvre');
+      const flip = (dir === 'left');
+      gfx.setAttribute('transform', flip ? 'translate(564.7, 0) scale(-1, 1)' : '');
+      document.getElementById('ds-lbl-end').setAttribute('x', flip ? '335' : '230');
+      document.getElementById('ds-lbl-start').setAttribute('x', flip ? '187' : '378');
+      document.getElementById('ds-lbl-turn').setAttribute('x', flip ? '155' : '410');
+      document.getElementById('ds-lbl-alt').setAttribute('x', flip ? '499' : '66');
+      document.getElementById('ds-lbl-wind').setAttribute('x', flip ? '63' : '502');
+    }
+
+    function setAllWinds(dir) {
+      const normalized = (dir === 'left') ? 'left' : 'right';
+      const selectIds = [
+        'master-wind-select',
+        'takeoff-wind-select',
+        'fig8-wind-select',
+        'landing-wind-select',
+        'reverse-wind-select',
+        'deadstick-wind-select'
+      ];
+      for (const id of selectIds) {
+        const el = document.getElementById(id);
+        if (el && el.value !== normalized) {
+          el.value = normalized;
+        }
+      }
+      setTakeoffWind(normalized);
+      setFig8Wind(normalized);
+      setLandingWind(normalized);
+      setReverseWind(normalized);
+      setDeadstickWind(normalized);
+    }
+
+    function toggleAllQa(openState) {
+      document.querySelectorAll('details.qa-item').forEach((el) => {
+        el.open = Boolean(openState);
+      });
+    }
+
+    (function syncReducedMotion() {
+      const mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      function applyMotionPref() {
+        const reduce = Boolean(mq && mq.matches);
+        document.querySelectorAll('svg.diagram').forEach((svg) => {
+          if (reduce && typeof svg.pauseAnimations === 'function') {
+            svg.pauseAnimations();
+          } else if (!reduce && typeof svg.unpauseAnimations === 'function') {
+            svg.unpauseAnimations();
+          }
+        });
+      }
+      applyMotionPref();
+      if (mq && typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', applyMotionPref);
+      }
+    })();
+
+    window.addEventListener('beforeprint', () => toggleAllQa(true));
+  </script>
+</body>
+</html>

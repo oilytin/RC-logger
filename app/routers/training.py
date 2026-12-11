@@ -12,18 +12,18 @@ from app.services.ai_briefing import generate_trainee_briefing
 router = APIRouter()
 
 BMFA_A_MILESTONES = [
-    {"key": "a_preflight", "code": "A(a)", "label": "Pre-flight checks & fail-safe verification"},
-    {"key": "b_takeoff", "code": "A(b)", "label": "Take-off into wind & straight climb-out"},
-    {"key": "c_circuit", "code": "A(c)", "label": "Rectangular circuit at constant height"},
-    {"key": "d_figure_eight", "code": "A(d)", "label": "Figure of eight (crossover in front of pilot)"},
-    {"key": "e_low_pass", "code": "A(e)", "label": "Straight & level low pass into wind"},
-    {"key": "f_overshoot", "code": "A(f)", "label": "Controlled approach & safe overshoot (go-around)"},
-    {"key": "g_deadstick", "code": "A(g)", "label": "Simulated dead-stick glide & landing"},
-    {"key": "h_approach", "code": "A(h)", "label": "Circuit & turn onto final landing approach"},
-    {"key": "i_landing", "code": "A(i)", "label": "Smooth landing in designated area & retrieval"},
-    {"key": "j_disarm", "code": "A(j)", "label": "Model restraint, disarm/engine stop & Tx off"},
-    {"key": "k_postflight", "code": "A(k)", "label": "Post-flight airframe & battery/fuel checks"},
-    {"key": "l_rules_qa", "code": "A(l)", "label": "BMFA Safety Codes, field calls & Article 16 Q&A"},
+    {"key": "a_preflight", "code": "A(a)", "anchor": "a-a", "label": "Pre-flight checks (SWEETS, airframe & UK Flyer/Operator ID)"},
+    {"key": "b_takeoff", "code": "A(b)", "anchor": "a-b", "label": "Failsafe demonstration (throttle to idle/off; restraint verified)"},
+    {"key": "c_circuit", "code": "A(c)", "anchor": "a-c", "label": "Take-off into wind, steady climb-out (100–150 ft) & initial circuit"},
+    {"key": "d_figure_eight", "code": "A(d)", "anchor": "a-d", "label": "Figure of eight (into-wind entry, crossover in front & away)"},
+    {"key": "e_low_pass", "code": "A(e)", "anchor": "a-e", "label": "Rectangular circuit, final approach & safe go-around decision"},
+    {"key": "f_overshoot", "code": "A(f)", "anchor": "a-f", "label": "Smooth landing in designated area, field calls & retrieval"},
+    {"key": "g_deadstick", "code": "A(g)", "anchor": "a-g", "label": "Second take-off into wind & climb to circuit height"},
+    {"key": "h_approach", "code": "A(h)", "anchor": "a-h", "label": "Rectangular circuit in opposite direction (downwind circuit & calls)"},
+    {"key": "i_landing", "code": "A(i)", "anchor": "a-i", "label": "Simulated 'dead stick' glide & landing from ~200 ft (turn away from line)"},
+    {"key": "j_disarm", "code": "A(j)", "anchor": "a-j", "label": "Model restraint, disarm / engine stop & transmitter off"},
+    {"key": "k_postflight", "code": "A(k)", "anchor": "a-k", "label": "Post-flight airframe, control & battery/fuel safety checks"},
+    {"key": "l_rules_qa", "code": "A(l)", "anchor": "a-l", "label": "Theory: 5+ safety questions & BMFA RCC / Article 16 mandatory Q&A"},
 ]
 
 _MILESTONE_KEYS = [m["key"] for m in BMFA_A_MILESTONES]

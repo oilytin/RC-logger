@@ -46,16 +46,45 @@ _FLEET_ASSET_ALIASES = {
 }
 
 
-def compute_due_rules(db, user_id: str):
+def _fmt_num(val: float) -> str:
+    txt = f"{val:.1f}"
+    return txt[:-2] if txt.endswith(".0") else txt
+
+
+def _asset_counters(db, asset_type: str, asset_id: str) -> tuple[int, float]:
+    if asset_type == "model":
+        row = db.execute("SELECT total_flights, total_air_mins FROM models WHERE id = ?", (asset_id,)).fetchone()
+        if row:
+            return int(row["total_flights"] or 0), round(float(row["total_air_mins"] or 0) / 60.0, 2)
+    elif asset_type == "battery":
+        row = db.execute("SELECT cycle_count FROM batteries WHERE id = ?", (asset_id,)).fetchone()
+        if row:
+            return int(row["cycle_count"] or 0), 0.0
+    elif asset_type == "transmitter":
+        row = db.execute("SELECT total_hours FROM transmitters WHERE id = ?", (asset_id,)).fetchone()
+        if row:
+            return 0, round(float(row["total_hours"] or 0.0), 2)
+    return 0, 0.0
+
+
+def compute_due_rules(db, user_id: str, is_staff: bool = False):
+    owner_clause = (
+        "(r.owner_id = ? OR COALESCE(m.is_club_asset, t.is_club_asset, b.is_club_asset, 0) = 1)"
+        if is_staff
+        else "r.owner_id = ? AND COALESCE(m.is_club_asset, t.is_club_asset, b.is_club_asset, 0) = 0"
+    )
     rules = db.execute(
-        """
-        SELECT r.*, m.name AS model_name, m.total_flights AS model_flights,
-               t.name AS tx_name, b.label AS bat_label, b.cycle_count AS bat_cycles
+        f"""
+        SELECT r.*, m.name AS model_name, m.short_code AS model_code,
+               m.total_flights AS model_flights, m.total_air_mins AS model_air_mins,
+               t.name AS tx_name, t.short_code AS tx_code, t.total_hours AS tx_hours,
+               b.label AS bat_label, b.short_code AS bat_code, b.cycle_count AS bat_cycles
         FROM maintenance_rules r
         LEFT JOIN models m ON r.asset_type = 'model' AND r.asset_id = m.id
         LEFT JOIN transmitters t ON r.asset_type = 'transmitter' AND r.asset_id = t.id
         LEFT JOIN batteries b ON r.asset_type = 'battery' AND r.asset_id = b.id
-        WHERE r.owner_id = ? AND COALESCE(m.archived, t.archived, b.archived, 0) = 0
+        WHERE {owner_clause} AND COALESCE(m.archived, t.archived, b.archived, 0) = 0
+        ORDER BY r.title ASC
         """,
         (user_id,),
     ).fetchall()
@@ -64,20 +93,72 @@ def compute_due_rules(db, user_id: str):
     for r in rules:
         d = dict(r)
         asset_name = d["model_name"] or d["tx_name"] or d["bat_label"] or d["asset_id"]
-        current_count = d["model_flights"] if d["asset_type"] == "model" else (d["bat_cycles"] or 0)
+        asset_code = d["model_code"] or d["tx_code"] or d["bat_code"] or ""
+        if d["asset_type"] == "model":
+            current_count = int(d["model_flights"] or 0)
+            current_hours = round(float(d["model_air_mins"] or 0) / 60.0, 2)
+        elif d["asset_type"] == "battery":
+            current_count = int(d["bat_cycles"] or 0)
+            current_hours = 0.0
+        elif d["asset_type"] == "transmitter":
+            current_count = 0
+            current_hours = round(float(d["tx_hours"] or 0.0), 2)
+        else:
+            current_count = 0
+            current_hours = 0.0
+
+        elapsed_flights = max(0, current_count - int(d.get("last_done_flights") or 0))
+        elapsed_hours = round(max(0.0, current_hours - float(d.get("last_done_hours") or 0.0)), 1)
+        try:
+            last_dt = datetime.fromisoformat(d["last_done_at"])
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            elapsed_days = max(0, (now - last_dt).days)
+        except Exception:
+            elapsed_days = 0
+
         due = False
         reason = []
-        if d["interval_flights"] and (current_count - d["last_done_flights"]) >= d["interval_flights"]:
-            due = True
-            reason.append(f"{current_count - d['last_done_flights']} flights since last check")
-        if d["interval_days"]:
-            last_dt = datetime.fromisoformat(d["last_done_at"])
-            days = (now - last_dt).days
-            if days >= d["interval_days"]:
+        candidates: list[tuple[float, str]] = []
+
+        if d.get("interval_flights") and d["interval_flights"] > 0:
+            unit = "cycles" if d["asset_type"] == "battery" else "flights"
+            target_f = int(d["interval_flights"])
+            ratio = elapsed_flights / target_f
+            lbl = f"{elapsed_flights} / {target_f} {unit}"
+            candidates.append((ratio, lbl))
+            if elapsed_flights >= target_f:
                 due = True
-                reason.append(f"{days} days elapsed")
+                reason.append(lbl)
+
+        if d.get("interval_hours") and float(d["interval_hours"]) > 0:
+            target_h = float(d["interval_hours"])
+            ratio = elapsed_hours / target_h
+            lbl = f"{_fmt_num(elapsed_hours)} / {_fmt_num(target_h)} hrs"
+            candidates.append((ratio, lbl))
+            if elapsed_hours >= target_h:
+                due = True
+                reason.append(lbl)
+
+        if d.get("interval_days") and d["interval_days"] > 0:
+            target_d = int(d["interval_days"])
+            ratio = elapsed_days / target_d
+            lbl = f"{elapsed_days} / {target_d} days"
+            candidates.append((ratio, lbl))
+            if elapsed_days >= target_d:
+                due = True
+                reason.append(lbl)
+
+        best_ratio, best_label = max(candidates, key=lambda item: item[0]) if candidates else (0.0, "")
         d["asset_name"] = asset_name
+        d["asset_code"] = asset_code
+        d["elapsed_flights"] = elapsed_flights
+        d["elapsed_hours"] = elapsed_hours
+        d["elapsed_days"] = elapsed_days
+        d["progress_ratio"] = round(best_ratio, 3)
+        d["progress_label"] = best_label
         d["is_due"] = due
+        d["is_near_due"] = (not due) and (best_ratio >= 0.8)
         d["due_reason"] = ", ".join(reason)
         out.append(d)
     return out
@@ -285,41 +366,70 @@ def save_location(payload: LocationPayload, user=Depends(get_current_user)):
 
 @router.post("/api/maintenance/rules")
 def add_maintenance_rule(payload: MaintenanceRulePayload, user=Depends(get_current_user)):
+    if payload.asset_type not in _ASSET_META:
+        raise HTTPException(status_code=400, detail="Invalid asset_type")
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Check title is required")
+    if not any([payload.interval_flights, payload.interval_hours, payload.interval_days]):
+        raise HTTPException(status_code=400, detail="Set at least one interval (flights/cycles, hours, or days)")
     rid = f"mrl_{uuid.uuid4().hex[:10]}"
+    table_name = _ASSET_META[payload.asset_type][0]
     with get_db() as db:
-        cur_flights = 0
-        if payload.asset_type == "model":
-            row = db.execute("SELECT total_flights FROM models WHERE id = ?", (payload.asset_id,)).fetchone()
-            cur_flights = row["total_flights"] if row else 0
+        asset = db.execute(f"SELECT id, owner_id, is_club_asset FROM {table_name} WHERE id = ?", (payload.asset_id,)).fetchone()
+        _require_fleet_asset_access(asset, user, "configure maintenance for")
+        cur_flights, cur_hours = _asset_counters(db, payload.asset_type, payload.asset_id)
         db.execute(
             """
-            INSERT INTO maintenance_rules (id, owner_id, asset_type, asset_id, title, interval_flights, interval_days, last_done_at, last_done_flights)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO maintenance_rules (id, owner_id, asset_type, asset_id, title, interval_flights, interval_hours, interval_days, last_done_at, last_done_flights, last_done_hours)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (rid, user["id"], payload.asset_type, payload.asset_id, payload.title.strip(), payload.interval_flights, payload.interval_days, now_iso(), cur_flights),
+            (rid, user["id"], payload.asset_type, payload.asset_id, title, payload.interval_flights, payload.interval_hours, payload.interval_days, now_iso(), cur_flights, cur_hours),
         )
     return {"ok": True, "id": rid}
+
+
+def _require_rule_access(db, rule_id: str, user: dict, action: str):
+    rule = db.execute("SELECT * FROM maintenance_rules WHERE id = ?", (rule_id,)).fetchone()
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    if rule["owner_id"] == user["id"]:
+        return rule
+    if rule["asset_type"] in _ASSET_META:
+        table_name = _ASSET_META[rule["asset_type"]][0]
+        asset = db.execute(f"SELECT id, owner_id, is_club_asset FROM {table_name} WHERE id = ?", (rule["asset_id"],)).fetchone()
+        if asset and asset["is_club_asset"] == 1 and user["role"] in ("instructor", "admin"):
+            return rule
+    raise HTTPException(status_code=404, detail=f"Rule not found to {action}")
 
 
 @router.post("/api/maintenance/rules/{rule_id}/done")
 def complete_maintenance_rule(rule_id: str, user=Depends(get_current_user)):
     with get_db() as db:
-        rule = db.execute("SELECT * FROM maintenance_rules WHERE id = ? AND owner_id = ?", (rule_id, user["id"])).fetchone()
-        if not rule:
-            raise HTTPException(status_code=404, detail="Rule not found")
-        cur_flights = 0
-        if rule["asset_type"] == "model":
-            row = db.execute("SELECT total_flights FROM models WHERE id = ?", (rule["asset_id"],)).fetchone()
-            cur_flights = row["total_flights"] if row else 0
+        rule = _require_rule_access(db, rule_id, user, "complete")
+        cur_flights, cur_hours = _asset_counters(db, rule["asset_type"], rule["asset_id"])
         ts = now_iso()
-        db.execute("UPDATE maintenance_rules SET last_done_at = ?, last_done_flights = ? WHERE id = ?", (ts, cur_flights, rule_id))
+        db.execute(
+            "UPDATE maintenance_rules SET last_done_at = ?, last_done_flights = ?, last_done_hours = ? WHERE id = ?",
+            (ts, cur_flights, cur_hours, rule_id),
+        )
+        summary = f"Completed: {rule['title']}"
         db.execute(
             """
             INSERT INTO maintenance_logs (id, timestamp, owner_id, asset_type, asset_id, rule_id, category, summary, flights_at_event)
             VALUES (?, ?, ?, ?, ?, ?, 'Scheduled Check', ?, ?)
             """,
-            (f"mlg_{uuid.uuid4().hex[:10]}", ts, user["id"], rule["asset_type"], rule["asset_id"], rule_id, f"Completed: {rule['title']}", cur_flights),
+            (f"mlg_{uuid.uuid4().hex[:10]}", ts, user["id"], rule["asset_type"], rule["asset_id"], rule_id, summary, cur_flights),
         )
+        _insert_asset_activity_log(db, user["id"], ts, "MAINTENANCE", rule["asset_type"], rule["asset_id"], summary)
+    return {"ok": True}
+
+
+@router.delete("/api/maintenance/rules/{rule_id}")
+def delete_maintenance_rule(rule_id: str, user=Depends(get_current_user)):
+    with get_db() as db:
+        _require_rule_access(db, rule_id, user, "delete")
+        db.execute("DELETE FROM maintenance_rules WHERE id = ?", (rule_id,))
     return {"ok": True}
 
 
@@ -329,10 +439,7 @@ def add_maintenance_log(payload: MaintenanceLogPayload, user=Depends(get_current
     summary = payload.summary.strip()
     is_fault = payload.category.strip().lower() == "fault"
     with get_db() as db:
-        cur_flights = 0
-        if payload.asset_type == "model":
-            row = db.execute("SELECT total_flights FROM models WHERE id = ?", (payload.asset_id,)).fetchone()
-            cur_flights = row["total_flights"] if row else 0
+        cur_flights, _ = _asset_counters(db, payload.asset_type, payload.asset_id)
         db.execute(
             """
             INSERT INTO maintenance_logs (id, timestamp, owner_id, asset_type, asset_id, rule_id, category, summary, flights_at_event, photo_path, notes)

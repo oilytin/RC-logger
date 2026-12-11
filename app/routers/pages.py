@@ -94,6 +94,12 @@ def render_app(request: Request, token: Optional[str] = None):
     return templates.TemplateResponse(request, "base.html", {"club_name": CLUB_NAME})
 
 
+@router.get("/bmfa_a_guide.html", response_class=HTMLResponse)
+@router.get("/training/guide", response_class=HTMLResponse)
+def bmfa_a_guide_page(request: Request):
+    return templates.TemplateResponse(request, "bmfa_a_guide.html", {"club_name": CLUB_NAME})
+
+
 @router.get("/{code}", response_class=HTMLResponse)
 def render_qr_deeplink(request: Request, code: str):
     if not CODE_RE.match(code):

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="/manifest.json" />
   <title>{{ club_name }} — RC Logger</title>
@@ -75,7 +75,6 @@
       </article>
       <div x-show="tab === 'scan'" x-cloak>{% include "_scan.html" %}</div>
       <div x-show="tab === 'fleet'" x-cloak>{% include "_fleet.html" %}</div>
-      <div x-show="tab === 'maint'" x-cloak>{% include "_maint.html" %}</div>
       <div x-show="tab === 'training' && state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak>{% include "_training.html" %}</div>
       <div x-show="tab === 'account'" x-cloak>{% include "_account.html" %}</div>
       <div x-show="tab === 'admin' && state.user?.role === 'admin'" x-cloak>{% include "_admin.html" %}</div>
@@ -85,7 +84,6 @@
   <nav class="bottom-nav" x-show="!joinToken && !needsAuth" x-cloak>
     <button :class="tab === 'scan' && 'active'" @click="tab = 'scan'">Scan</button>
     <button :class="tab === 'fleet' && 'active'" @click="tab = 'fleet'">Fleet</button>
-    <button :class="tab === 'maint' && 'active'" @click="tab = 'maint'">Maint</button>
     <button x-show="state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak :class="tab === 'training' && 'active'" @click="tab = 'training'">Training</button>
     <button :class="tab === 'account' && 'active'" @click="tab = 'account'">Account</button>
     <button x-show="state.user?.role === 'admin'" x-cloak :class="tab === 'admin' && 'active'" @click="tab = 'admin'">⚙ Admin</button>
