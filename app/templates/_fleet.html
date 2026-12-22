@@ -420,6 +420,20 @@
   </label>
   <label>Radio Name <input x-model="newTx.name" placeholder="Taranis Q X7" /></label>
   <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
+  <div style="margin-bottom:.75rem">
+    <small style="display:block;margin-bottom:.35rem">Photo</small>
+    <div class="grid">
+      <button type="button" class="outline" style="margin:0" @click="$refs.txCameraInput.click()">Take Photo</button>
+      <button type="button" class="outline" style="margin:0" @click="$refs.txGalleryInput.click()">Choose from Gallery</button>
+    </div>
+    <input type="file" accept="image/*" capture="environment" class="asset-photo-input" x-ref="txCameraInput" style="display:none" @change="uploadAssetPhoto($event, newTx)" />
+    <input type="file" accept="image/*" class="asset-photo-input" x-ref="txGalleryInput" style="display:none" @change="uploadAssetPhoto($event, newTx)" />
+    <div class="flex-row" style="margin-top:.4rem" x-show="newTx.photo_path">
+      <img class="thumb" :src="newTx.photo_path" />
+      <small style="flex:1">Photo attached ✓</small>
+      <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" @click="newTx.photo_path = ''; clearPhotoInputs()">Remove</button>
+    </div>
+  </div>
   <label x-show="state.user?.role === 'admin'" x-cloak style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem;cursor:pointer">
     <input type="checkbox" x-model="newTx.is_club_asset" @change="onClubAssetToggle('transmitters', newTx)" style="margin:0" />
     <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only · codes 900–999)</small></span>
@@ -502,6 +516,7 @@
 <template x-for="t in filteredTransmitters()" :key="t.id">
   <article class="fleet-card" :class="{ 'retired-card': Boolean(t.archived) }">
     <div class="fleet-card-main" :style="t.archived ? '' : 'cursor:pointer'" @click="if (!t.archived) openInWorkbench('transmitter', t.id)">
+      <img class="thumb" :src="t.photo_path" x-show="t.photo_path" />
       <div class="fleet-card-info">
         <div class="fleet-card-title-row">
           <strong x-text="`${t.short_code} · ${t.name}`"></strong>

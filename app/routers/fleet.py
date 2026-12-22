@@ -352,12 +352,12 @@ def save_transmitter(payload: TransmitterPayload, user=Depends(get_current_user)
             ON CONFLICT(id) DO UPDATE SET
                 short_code=excluded.short_code, is_club_asset=excluded.is_club_asset, name=excluded.name,
                 protocol=excluded.protocol, total_hours=excluded.total_hours,
-                photo_path=COALESCE(excluded.photo_path, transmitters.photo_path), notes=excluded.notes
+                photo_path=NULLIF(COALESCE(excluded.photo_path, transmitters.photo_path), ''), notes=excluded.notes
             """,
             (
                 tid, code, user["id"], is_club,
                 payload.name.strip(), payload.protocol.strip(), payload.total_hours,
-                payload.photo_path, payload.notes.strip(),
+                (payload.photo_path or None) if not payload.id else payload.photo_path, payload.notes.strip(),
             ),
         )
     return {"ok": True, "id": tid}

@@ -140,7 +140,7 @@ function rcApp() {
     modFilter: 'all',
     newBat: {},
     newMod: {},
-    newTx: { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, notes: '' },
+    newTx: { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, photo_path: null, notes: '' },
     inviteLabel: '',
     inviteRole: 'member',
     inviteExpiresHours: '168',
@@ -295,12 +295,14 @@ function rcApp() {
     },
 
     resetTxForm() {
-      this.newTx = { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, notes: '' };
+      this.newTx = { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, photo_path: null, notes: '' };
       this.resetAssetMaintForms('transmitter');
+      this.clearPhotoInputs();
     },
     editTransmitter(t) {
-      this.newTx = { ...t, is_club_asset: Boolean(t.is_club_asset), notes: t.notes || '' };
+      this.newTx = { ...t, is_club_asset: Boolean(t.is_club_asset), photo_path: t.photo_path || null, notes: t.notes || '' };
       this.resetAssetMaintForms('transmitter');
+      this.clearPhotoInputs();
       this.fleetSections.transmitters = true;
       this.showAddTx = true;
       this.$nextTick(() => this.$refs.txEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
@@ -914,7 +916,7 @@ function rcApp() {
     },
 
     primaryPhoto() {
-      return this.trayModel()?.photo_path || this.primaryBattery()?.photo_path || '';
+      return this.trayModel()?.photo_path || this.primaryBattery()?.photo_path || this.trayTx()?.photo_path || '';
     },
 
     workbenchTitle() {
