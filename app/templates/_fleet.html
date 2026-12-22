@@ -14,7 +14,10 @@
     <button type="button" class="outline fleet-action-btn" @click="showAddBattery = false">Cancel</button>
   </div>
   <div class="grid">
-    <label>QR Code <input x-model="newBat.short_code" placeholder="B01" /></label>
+    <label>QR Code
+      <input x-model="newBat.short_code" :placeholder="newBat.is_club_asset ? nextFreeClubCode('batteries') : 'B01'" style="margin-bottom:.2rem" />
+      <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. B01) · Club (admin): 900–999 (e.g. B901)</small>
+    </label>
     <label>Pack Role
       <select x-model="newBat.pack_role">
         <option value="flight">Flight Propulsion Pack</option>
@@ -71,8 +74,8 @@
     </div>
   </div>
   <label x-show="state.user?.role === 'admin'" x-cloak style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem;cursor:pointer">
-    <input type="checkbox" x-model="newBat.is_club_asset" style="margin:0" />
-    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
+    <input type="checkbox" x-model="newBat.is_club_asset" @change="onClubAssetToggle('batteries', newBat)" style="margin:0" />
+    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only · codes 900–999)</small></span>
   </label>
   <button type="button" @click="if (await saveAsset('batteries', newBat)) showAddBattery = false">Save Battery</button>
 
@@ -197,7 +200,10 @@
     <button type="button" class="outline fleet-action-btn" @click="showAddModel = false">Cancel</button>
   </div>
   <div class="grid">
-    <label>QR Code <input x-model="newMod.short_code" placeholder="M01" /></label>
+    <label>QR Code
+      <input x-model="newMod.short_code" :placeholder="newMod.is_club_asset ? nextFreeClubCode('models') : 'M01'" style="margin-bottom:.2rem" />
+      <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. M01) · Club (admin): 900–999 (e.g. M901)</small>
+    </label>
     <label>Power Source
       <select x-model="newMod.power_source">
         <option value="Electric">Electric</option>
@@ -284,8 +290,8 @@
     <textarea rows="2" x-model="newMod.notes" placeholder="e.g. C of G 75 mm, 30% expo on ailerons, trainer buddy-box channel 5"></textarea>
   </label>
   <label x-show="state.user?.role === 'admin'" x-cloak style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem;cursor:pointer">
-    <input type="checkbox" x-model="newMod.is_club_asset" style="margin:0" />
-    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
+    <input type="checkbox" x-model="newMod.is_club_asset" @change="onClubAssetToggle('models', newMod)" style="margin:0" />
+    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only · codes 900–999)</small></span>
   </label>
   <button type="button" @click="if (await saveAsset('models', newMod)) showAddModel = false">Save Model</button>
 
@@ -408,12 +414,15 @@
     <strong x-text="newTx.id ? 'Edit Transmitter ' + newTx.short_code : 'Add New Transmitter'"></strong>
     <button type="button" class="outline fleet-action-btn" @click="showAddTx = false">Cancel</button>
   </div>
-  <label>QR Code <input x-model="newTx.short_code" placeholder="T01" /></label>
+  <label>QR Code
+    <input x-model="newTx.short_code" :placeholder="newTx.is_club_asset ? nextFreeClubCode('transmitters') : 'T01'" style="margin-bottom:.2rem" />
+    <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. T01) · Club (admin): 900–999 (e.g. T901)</small>
+  </label>
   <label>Radio Name <input x-model="newTx.name" placeholder="Taranis Q X7" /></label>
   <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
   <label x-show="state.user?.role === 'admin'" x-cloak style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem;cursor:pointer">
-    <input type="checkbox" x-model="newTx.is_club_asset" style="margin:0" />
-    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only)</small></span>
+    <input type="checkbox" x-model="newTx.is_club_asset" @change="onClubAssetToggle('transmitters', newTx)" style="margin:0" />
+    <span>Club Asset <small style="color:var(--pico-muted-color)">(visible to instructors &amp; admins only · codes 900–999)</small></span>
   </label>
   <button type="button" @click="if (await saveAsset('transmitters', newTx)) showAddTx = false">Save Transmitter</button>
 

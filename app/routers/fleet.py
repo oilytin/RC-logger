@@ -215,6 +215,21 @@ def _resolve_club_asset_flag(db, table_name: str, asset_id: Optional[str], reque
     return int(existing["is_club_asset"]) if existing else 0
 
 
+def _check_reserved_club_range(code: str, is_club: int):
+    """Enforce that QR codes 900-999 are reserved exclusively for club assets."""
+    num = int(code[1:])
+    if 900 <= num <= 999 and not is_club:
+        raise HTTPException(
+            status_code=400,
+            detail="Codes 900–999 are reserved for club assets (use 01–899 for personal items).",
+        )
+    if not (900 <= num <= 999) and is_club:
+        raise HTTPException(
+            status_code=400,
+            detail="Club assets must use codes in the 900–999 range (e.g. B901, M901, T901).",
+        )
+
+
 @router.post("/api/assets/batteries")
 def save_battery(payload: BatteryPayload, user=Depends(get_current_user)):
     code = payload.short_code.strip().upper()
@@ -226,6 +241,7 @@ def save_battery(payload: BatteryPayload, user=Depends(get_current_user)):
     sorties = max(0, payload.flights_since_charge or 0) if role in ("rx", "tx") else 0
     with get_db() as db:
         is_club = _resolve_club_asset_flag(db, "batteries", payload.id, payload.is_club_asset, user)
+        _check_reserved_club_range(code, is_club)
         db.execute(
             """
             INSERT INTO batteries (id, short_code, owner_id, is_club_asset, label, chemistry, cell_count, parallel_count,
@@ -259,6 +275,7 @@ def save_model(payload: ModelPayload, user=Depends(get_current_user)):
     mid = payload.id or f"mod_{uuid.uuid4().hex[:10]}"
     with get_db() as db:
         is_club = _resolve_club_asset_flag(db, "models", payload.id, payload.is_club_asset, user)
+        _check_reserved_club_range(code, is_club)
         db.execute(
             """
             INSERT INTO models (id, short_code, owner_id, is_club_asset, name, model_type, power_source,
@@ -327,6 +344,7 @@ def save_transmitter(payload: TransmitterPayload, user=Depends(get_current_user)
     tid = payload.id or f"tx_{uuid.uuid4().hex[:10]}"
     with get_db() as db:
         is_club = _resolve_club_asset_flag(db, "transmitters", payload.id, payload.is_club_asset, user)
+        _check_reserved_club_range(code, is_club)
         db.execute(
             """
             INSERT INTO transmitters (id, short_code, owner_id, is_club_asset, name, protocol, total_hours, photo_path, notes)

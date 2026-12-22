@@ -147,7 +147,8 @@
 
 <article x-show="accountSubTab === 'account'" x-cloak>
   <strong>Printable QR Sticker Sheet</strong>
-  <p><small>Generate an A4 PDF of 15 mm QR code stickers for your models, batteries, and transmitters (1–999).</small></p>
+  <p style="margin-bottom:.35rem"><small>Generate an A4 PDF of 15 mm QR code stickers for your models, batteries, and transmitters (1–999).</small></p>
+  <p style="margin-bottom:.65rem"><small style="color:var(--pico-muted-color)"><strong>Code ranges:</strong> Personal: 01–899 · Club: 900–999</small></p>
   <div class="grid">
     <label>Bat Start <input type="number" min="1" max="999" x-model.number="stickerRanges.bat_start" /></label>
     <label>Bat End <input type="number" min="1" max="999" x-model.number="stickerRanges.bat_end" /></label>

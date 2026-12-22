@@ -1926,13 +1926,36 @@ function rcApp() {
       }
     },
 
+    nextFreeClubCode(kind) {
+      const prefix = kind === 'batteries' ? 'B' : (kind === 'models' ? 'M' : 'T');
+      const items = this.state?.[kind] || [];
+      const used = new Set(items.map((x) => (x.short_code || '').trim().toUpperCase()));
+      for (let n = 901; n <= 999; n++) {
+        const candidate = `${prefix}${n}`;
+        if (!used.has(candidate)) return candidate;
+      }
+      if (!used.has(`${prefix}900`)) return `${prefix}900`;
+      return `${prefix}901`;
+    },
+
+    onClubAssetToggle(kind, obj) {
+      if (!obj || obj.id || !obj.is_club_asset) return;
+      const code = (obj.short_code || '').trim().toUpperCase();
+      const match = code.match(/^[BMT](\d{2,3})$/);
+      const num = match ? Number(match[1]) : NaN;
+      if (!code || !Number.isFinite(num) || num < 900 || num > 999) {
+        obj.short_code = this.nextFreeClubCode(kind);
+      }
+    },
+
     async saveAsset(kind, obj) {
       const res = await fetch(`/api/assets/${kind}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(obj)
       });
       if (!res.ok) {
-        alert('Check QR code format (e.g. B01, M01, T01)');
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || 'Check QR code format (e.g. B01, M01, T01)');
         return false;
       }
       await this.refreshState();
