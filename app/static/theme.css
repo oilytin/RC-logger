@@ -4,14 +4,38 @@
   --pico-primary-background: #0284c7;
   --pico-primary-hover: #0369a1;
   --setup-note-heading: #b45309;
+  --alert-due-bg: #fffbeb;
+  --alert-due-border: #d97706;
+  --alert-due-text: #78350f;
+  --alert-due-strong: #451a03;
+  --alert-due-link: #92400e;
+  --alert-due-code-bg: rgba(180, 83, 9, 0.12);
+  --alert-due-input-bg: #ffffff;
+  --alert-due-input-text: #0f172a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --setup-note-heading: #fbbf24;
+    --alert-due-bg: #451a03;
+    --alert-due-border: #f59e0b;
+    --alert-due-text: #fde68a;
+    --alert-due-strong: #fef3c7;
+    --alert-due-link: #fcd34d;
+    --alert-due-code-bg: rgba(254, 243, 199, 0.14);
+    --alert-due-input-bg: #1e293b;
+    --alert-due-input-text: #f8fafc;
   }
 }
 [data-theme="dark"] {
   --setup-note-heading: #fbbf24;
+  --alert-due-bg: #451a03;
+  --alert-due-border: #f59e0b;
+  --alert-due-text: #fde68a;
+  --alert-due-strong: #fef3c7;
+  --alert-due-link: #fcd34d;
+  --alert-due-code-bg: rgba(254, 243, 199, 0.14);
+  --alert-due-input-bg: #1e293b;
+  --alert-due-input-text: #f8fafc;
 }
 
 body { padding-bottom: 0; }
@@ -45,11 +69,69 @@ main.container {
 .badge-due { background: #9a3412; color: #fed7aa; }
 .badge-near-due { background: #78350f; color: #fde68a; }
 .badge-maint-ok { background: #1e293b; color: #cbd5e1; }
+.ev-flight { background: #0c4a6e; color: #7dd3fc; }
+.ev-charge { background: #14532d; color: #86efac; }
+.ev-storage { background: #78350f; color: #fcd34d; }
+.ev-discharge { background: #334155; color: #cbd5e1; }
+.ev-maint { background: #4c1d95; color: #ddd6fe; }
+.ev-fault { background: #7f1d1d; color: #fecaca; }
 .retired-card { opacity: 0.72; border: 1px dashed var(--pico-muted-border-color); }
 
 .thumb { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
 .pill { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; background: var(--pico-secondary-background); color: #fff; margin: 0.15rem; white-space: nowrap; flex-shrink: 0; line-height: 1.25; }
-.alert-due { background: #451a03; border: 1px solid #f59e0b; color: #fde68a; padding: 0.65rem 0.8rem; border-radius: 8px; margin-top: 0.75rem; }
+.alert-due {
+  background: var(--alert-due-bg);
+  border: 1px solid var(--alert-due-border);
+  color: var(--alert-due-text);
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  margin-top: 0.75rem;
+}
+.alert-due p,
+.alert-due small,
+.alert-due li {
+  color: var(--alert-due-text);
+}
+.alert-due strong {
+  color: var(--alert-due-strong);
+}
+.alert-due a:not([role="button"]),
+.alert-due details.pairing-toggle summary {
+  color: var(--alert-due-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.alert-due details.pairing-toggle[open] summary {
+  color: var(--alert-due-strong);
+}
+.alert-due code {
+  background: var(--alert-due-code-bg);
+  color: var(--alert-due-strong);
+}
+.alert-due input[readonly] {
+  background: var(--alert-due-input-bg);
+  color: var(--alert-due-input-text);
+  border-color: var(--alert-due-border);
+}
+.alert-due button.outline {
+  border-color: var(--alert-due-border);
+  color: var(--alert-due-strong);
+}
+.inapp-action-btns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.inapp-action-btns button,
+.inapp-action-btns a[role="button"] {
+  width: 100%;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+}
 .toast-box { background: #064e3b; color: #ecfdf5; padding: 0.65rem 1rem; font-weight: 600; }
 
 .stepper { display: inline-flex; align-items: center; border: 1px solid var(--pico-muted-border-color); border-radius: 8px; overflow: hidden; }
@@ -113,7 +195,97 @@ main.container {
   border-color: #b91c1c;
 }
 
-/* ── Account sub-tab pills ──────────────────────────────── */
+/* ── Account segmented sub-tabs (never wraps on mobile) ─── */
+.account-sub-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 10px;
+  margin-bottom: 0.85rem;
+  background: var(--pico-card-sectioning-background-color);
+}
+.account-sub-tabs button {
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.35rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pico-muted-color);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: center;
+}
+.account-sub-tabs button.active {
+  background: var(--pico-primary);
+  color: #fff;
+}
+
+.summary-grid-2,
+.export-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+.summary-grid-2 {
+  margin-bottom: 0.55rem;
+}
+.export-btn-grid a[role="button"] {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+}
+
+/* ── Activity log row hierarchy ─────────────────────────── */
+.activity-row {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+.activity-row:last-child {
+  border-bottom: none;
+}
+.activity-line1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--pico-muted-color);
+  line-height: 1.35;
+}
+.activity-tag {
+  display: inline-block;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
+}
+
+/* ── QR Code range helper (overrides Pico's negative input + small margin) ── */
+label .qr-code-hint {
+  display: block;
+  margin-top: 0.3rem;
+  margin-bottom: 0.75rem;
+  color: var(--pico-muted-color);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* ── Fleet filter pill bar ──────────────────────────────── */
 .sub-tab-bar {
   display: flex;
   gap: 0.4rem;
@@ -181,6 +353,14 @@ details.pairing-toggle[open] summary { color: var(--pico-primary); }
   color: #fecaca;
   padding: 0.65rem 0.8rem;
   border-radius: 8px;
+}
+.alert-danger p,
+.alert-danger small,
+.alert-danger li {
+  color: #fecaca;
+}
+.alert-danger strong {
+  color: #fee2e2;
 }
 
 /* ── Model Setup & Startup Notes Card ──────────────────── */
@@ -456,6 +636,9 @@ details.pairing-toggle[open] summary { color: var(--pico-primary); }
 }
 
 @media (max-width: 480px) {
+  .inapp-action-btns {
+    grid-template-columns: 1fr;
+  }
   .training-wb-header {
     flex-direction: column;
     align-items: flex-start;

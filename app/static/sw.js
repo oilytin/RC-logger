@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rc-logger-v41';
-const ASSETS = ['/', '/bmfa_a_guide.html', '/manifest.json', '/static/theme.css?v=41', '/static/jsQR.js', '/static/training.js', '/static/app.js?v=41'];
+const CACHE_NAME = 'rc-logger-v42';
+const ASSETS = ['/', '/bmfa_a_guide.html', '/manifest.json', '/static/theme.css?v=42', '/static/jsQR.js', '/static/training.js', '/static/app.js?v=42'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

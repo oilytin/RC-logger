@@ -5,7 +5,7 @@
     <span class="badge badge-due" x-show="fleetDueCount('batteries') > 0" x-text="fleetDueCount('batteries') + ' Due'"></span>
     <span class="badge DISCHARGED" x-show="fleetDischargedCount() > 0" x-text="fleetDischargedCount() + ' Discharged'"></span>
   </div>
-  <button type="button" class="outline fleet-add-btn" @click="resetBatForm(); showAddBattery = !showAddBattery; fleetSections.batteries = true" x-text="showAddBattery ? 'Cancel' : '+ Battery'"></button>
+  <button type="button" class="outline fleet-add-btn" x-show="!showAddBattery" @click="resetBatForm(); showAddBattery = true; fleetSections.batteries = true">+ Battery</button>
 </div>
 <div x-show="fleetSections.batteries">
 <article x-show="showAddBattery" x-ref="batEditCard">
@@ -15,8 +15,8 @@
   </div>
   <div class="grid">
     <label>QR Code
-      <input x-model="newBat.short_code" :placeholder="newBat.is_club_asset ? nextFreeClubCode('batteries') : 'B01'" style="margin-bottom:.2rem" />
-      <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. B01) · Club (admin): 900–999 (e.g. B901)</small>
+      <input x-model="newBat.short_code" :placeholder="newBat.is_club_asset ? nextFreeClubCode('batteries') : 'B01'" style="margin-bottom:0" />
+      <small class="qr-code-hint">Personal: 01–899 (e.g. B01) · Club (admin): 900–999 (e.g. B901)</small>
     </label>
     <label>Pack Role
       <select x-model="newBat.pack_role">
@@ -191,7 +191,7 @@
     <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('models') > 0" x-text="fleetFaultCount('models') + ' Fault'"></span>
     <span class="badge badge-due" x-show="fleetDueCount('models') > 0" x-text="fleetDueCount('models') + ' Due'"></span>
   </div>
-  <button type="button" class="outline fleet-add-btn" @click="resetModForm(); showAddModel = !showAddModel; fleetSections.models = true" x-text="showAddModel ? 'Cancel' : '+ Model'"></button>
+  <button type="button" class="outline fleet-add-btn" x-show="!showAddModel" @click="resetModForm(); showAddModel = true; fleetSections.models = true">+ Model</button>
 </div>
 <div x-show="fleetSections.models">
 <article x-show="showAddModel" x-ref="modEditCard">
@@ -201,8 +201,8 @@
   </div>
   <div class="grid">
     <label>QR Code
-      <input x-model="newMod.short_code" :placeholder="newMod.is_club_asset ? nextFreeClubCode('models') : 'M01'" style="margin-bottom:.2rem" />
-      <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. M01) · Club (admin): 900–999 (e.g. M901)</small>
+      <input x-model="newMod.short_code" :placeholder="newMod.is_club_asset ? nextFreeClubCode('models') : 'M01'" style="margin-bottom:0" />
+      <small class="qr-code-hint">Personal: 01–899 (e.g. M01) · Club (admin): 900–999 (e.g. M901)</small>
     </label>
     <label>Power Source
       <select x-model="newMod.power_source">
@@ -406,7 +406,7 @@
     <span class="badge" style="background:#dc2626;color:#fff" x-show="fleetFaultCount('transmitters') > 0" x-text="fleetFaultCount('transmitters') + ' Fault'"></span>
     <span class="badge badge-due" x-show="fleetDueCount('transmitters') > 0" x-text="fleetDueCount('transmitters') + ' Due'"></span>
   </div>
-  <button type="button" class="outline fleet-add-btn" @click="resetTxForm(); showAddTx = !showAddTx; fleetSections.transmitters = true" x-text="showAddTx ? 'Cancel' : '+ TX'"></button>
+  <button type="button" class="outline fleet-add-btn" x-show="!showAddTx" @click="resetTxForm(); showAddTx = true; fleetSections.transmitters = true">+ TX</button>
 </div>
 <div x-show="fleetSections.transmitters">
 <article x-show="showAddTx" x-ref="txEditCard">
@@ -415,11 +415,14 @@
     <button type="button" class="outline fleet-action-btn" @click="showAddTx = false">Cancel</button>
   </div>
   <label>QR Code
-    <input x-model="newTx.short_code" :placeholder="newTx.is_club_asset ? nextFreeClubCode('transmitters') : 'T01'" style="margin-bottom:.2rem" />
-    <small style="color:var(--pico-muted-color);font-size:.74rem">Personal: 01–899 (e.g. T01) · Club (admin): 900–999 (e.g. T901)</small>
+    <input x-model="newTx.short_code" :placeholder="newTx.is_club_asset ? nextFreeClubCode('transmitters') : 'T01'" style="margin-bottom:0" />
+    <small class="qr-code-hint">Personal: 01–899 (e.g. T01) · Club (admin): 900–999 (e.g. T901)</small>
   </label>
   <label>Radio Name <input x-model="newTx.name" placeholder="Taranis Q X7" /></label>
-  <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
+  <div class="grid">
+    <label>Protocol <input x-model="newTx.protocol" placeholder="ELRS / FrSky ACCST" /></label>
+    <label>Stick Hours <input type="number" step="0.1" min="0" x-model.number="newTx.total_hours" placeholder="0" /></label>
+  </div>
   <div style="margin-bottom:.75rem">
     <small style="display:block;margin-bottom:.35rem">Photo</small>
     <div class="grid">
@@ -441,7 +444,7 @@
   <button type="button" @click="if (await saveAsset('transmitters', newTx)) showAddTx = false">Save Transmitter</button>
 
   <!-- Consolidated Maintenance & Service Panel (Transmitter Edit) -->
-  <div class="asset-maint-panel" x-show="newTx.id" x-cloak>
+  <div class="asset-maint-panel" x-show="newTx.id" x-ref="txMaintPanel" x-cloak>
     <div class="alert-danger flex-between" style="margin-bottom:.65rem;gap:.5rem" x-show="newTx.active_fault">
       <div style="flex:1;min-width:0">
         <strong>Active Fault</strong><br>
@@ -526,12 +529,14 @@
           <span class="badge" :class="assetPrimaryRuleBadge('transmitter', t.id)?.cls" x-show="!t.archived && assetPrimaryRuleBadge('transmitter', t.id)" x-text="assetPrimaryRuleBadge('transmitter', t.id)?.text"></span>
         </div>
         <small x-text="`${t.protocol} · ${t.total_hours} hrs`"></small>
+        <div x-show="!t.archived && assetDueRules('transmitter', t.id).length > 0"><small style="color:#fdba74" x-text="'Service due: ' + assetDueRules('transmitter', t.id).map(r => r.title).join(', ')"></small></div>
         <div x-show="t.active_fault && !t.archived"><small style="color:#fca5a5" x-text="'Fault: ' + t.active_fault"></small></div>
         <div x-show="t.archived && t.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + t.retire_reason"></small></div>
       </div>
     </div>
     <div class="fleet-card-actions">
       <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" x-show="!t.archived && t.active_fault && (!t.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('transmitter', t.id)">Mark Repaired</button>
+      <button type="button" class="outline fleet-action-btn" x-show="!t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="openTransmitterService(t)">Service</button>
       <button type="button" class="outline fleet-action-btn" x-show="!t.archived" @click.stop="editTransmitter(t)">Edit</button>
       <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('transmitter', t)">Retire</button>
       <button type="button" class="outline fleet-action-btn" style="border-color:#16a34a;color:#86efac" x-show="t.archived && (!t.is_club_asset || isStaffRole())" @click.stop="restoreFleetAsset('transmitter', t)">Restore</button>
@@ -542,7 +547,7 @@
 
 <div class="fleet-section-header" style="margin:1.25rem 0 .5rem">
   <strong class="fleet-section-toggle" @click="fleetSections.sites = !fleetSections.sites" x-text="(fleetSections.sites ? '▾ ' : '▸ ') + 'Flying Sites (' + (showRetired ? state.locations.length : activeLocations().length) + ')'"></strong>
-  <button type="button" class="outline fleet-add-btn" @click="toggleAddSite()" x-text="showAddSite ? 'Cancel' : '+ Site'"></button>
+  <button type="button" class="outline fleet-add-btn" x-show="!showAddSite" @click="toggleAddSite()">+ Site</button>
 </div>
 <div x-show="fleetSections.sites">
   <article x-show="showAddSite" x-cloak style="margin-bottom:.75rem">

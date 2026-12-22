@@ -307,6 +307,15 @@ function rcApp() {
       this.showAddTx = true;
       this.$nextTick(() => this.$refs.txEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     },
+    openTransmitterService(t) {
+      this.newTx = { ...t, is_club_asset: Boolean(t.is_club_asset), photo_path: t.photo_path || null, notes: t.notes || '' };
+      this.resetAssetMaintForms('transmitter');
+      this.clearPhotoInputs();
+      this.showAssetServiceForm = true;
+      this.fleetSections.transmitters = true;
+      this.showAddTx = true;
+      this.$nextTick(() => (this.$refs.txMaintPanel || this.$refs.txEditCard)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    },
 
     notify(msg) {
       this.toast = msg;
@@ -2206,6 +2215,56 @@ function rcApp() {
       return `${Math.floor(hrs / 24)}d ago`;
     },
 
+    formatLogDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    },
+
+    eventBadgeClass(evType) {
+      const ev = (evType || '').toUpperCase();
+      if (ev === 'FLIGHT') return 'ev-flight';
+      if (ev === 'CHARGE') return 'ev-charge';
+      if (ev === 'STORAGE') return 'ev-storage';
+      if (ev === 'DISCHARGE') return 'ev-discharge';
+      if (ev === 'FAULT') return 'ev-fault';
+      if (ev === 'MAINTENANCE' || ev === 'REPAIR') return 'ev-maint';
+      return 'ev-discharge';
+    },
+
+    eventBadgeLabel(evType) {
+      const ev = (evType || '').toUpperCase();
+      if (ev === 'MAINTENANCE') return 'MAINT';
+      if (ev === 'IR_CHECK') return 'IR CHECK';
+      return ev || 'LOG';
+    },
+
+    formatOverrideTag(note) {
+      const raw = (note || '').trim();
+      if (!raw) return '';
+      const low = raw.toLowerCase();
+      if (low === 'silent missed charge') return 'Auto-logged charge';
+      if (low === 'silent prior discharge') return 'Auto-logged prior flight';
+      return raw;
+    },
+
+    activityAssetLabel(l) {
+      if (!l) return '';
+      if (l.bat_code && l.model_name) return `${l.bat_code} → ${l.model_name}`;
+      if (l.bat_code) return l.bat_code;
+      if (l.model_name) return l.model_code ? `${l.model_code} · ${l.model_name}` : l.model_name;
+      if (l.tx_code || l.tx_name) return [l.tx_code, l.tx_name].filter(Boolean).join(' · ');
+      return '';
+    },
+
     async loadAnalytics() {
       try {
         const res = await fetch('/api/analytics');
@@ -2220,7 +2279,7 @@ function rcApp() {
         .filter((l) => {
           if (ev !== 'ALL' && (l.event_type || '').toUpperCase() !== ev) return false;
           if (q) {
-            const hay = `${l.model_name || ''} ${l.bat_code || ''} ${l.notes || ''} ${l.location_name || ''} ${l.weather_summary || ''} ${l.override_note || ''}`.toLowerCase();
+            const hay = `${l.model_code || ''} ${l.model_name || ''} ${l.bat_code || ''} ${l.tx_code || ''} ${l.tx_name || ''} ${l.notes || ''} ${l.location_name || ''} ${l.weather_summary || ''} ${l.override_note || ''}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;

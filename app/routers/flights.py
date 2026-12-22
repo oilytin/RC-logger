@@ -141,7 +141,7 @@ def get_state(user=Depends(get_current_user)):
             "SELECT * FROM locations WHERE owner_id = ? OR is_club_asset = 1 ORDER BY name", (uid,)
         ).fetchall()]
         log_where = (
-            "l.logged_by_user_id = ? OR l.trainee_id = ? OR m.is_club_asset = 1 OR b.is_club_asset = 1"
+            "l.logged_by_user_id = ? OR l.trainee_id = ? OR m.is_club_asset = 1 OR b.is_club_asset = 1 OR t.is_club_asset = 1"
             if is_staff
             else "l.logged_by_user_id = ? OR l.trainee_id = ?"
         )
@@ -150,13 +150,16 @@ def get_state(user=Depends(get_current_user)):
             SELECT l.*, u.display_name AS pilot_name,
                    ui.display_name AS instructor_name,
                    ut.display_name AS trainee_name,
-                   m.name AS model_name, b.short_code AS bat_code, b.cell_count AS bat_cells, b.capacity_mah AS bat_mah
+                   m.short_code AS model_code, m.name AS model_name,
+                   b.short_code AS bat_code, b.cell_count AS bat_cells, b.capacity_mah AS bat_mah,
+                   t.short_code AS tx_code, t.name AS tx_name
             FROM logs l
             LEFT JOIN users u ON l.logged_by_user_id = u.id
             LEFT JOIN users ui ON l.instructor_id = ui.id
             LEFT JOIN users ut ON l.trainee_id = ut.id
             LEFT JOIN models m ON l.model_id = m.id
             LEFT JOIN batteries b ON l.battery_id = b.id
+            LEFT JOIN transmitters t ON l.transmitter_id = t.id
             WHERE {log_where}
             ORDER BY l.timestamp DESC LIMIT 50
             """,

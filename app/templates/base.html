@@ -7,12 +7,12 @@
   <link rel="manifest" href="/manifest.json" />
   <title>{{ club_name }} — RC Logger</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
-  <link rel="stylesheet" href="/static/theme.css?v=41" />
+  <link rel="stylesheet" href="/static/theme.css?v=42" />
   <style>[x-cloak] { display: none !important; }</style>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
   <script src="/static/jsQR.js"></script>
   <script src="/static/training.js"></script>
-  <script src="/static/app.js?v=41"></script>
+  <script src="/static/app.js?v=42"></script>
 </head>
 <body x-data="rcApp()">
 
@@ -44,9 +44,9 @@
       <div class="alert-due" x-show="isInAppBrowser && !inAppBypass" style="margin-top:0;margin-bottom:.75rem">
         <strong>Open in Safari / Chrome first</strong>
         <p style="margin:.4rem 0 .55rem"><small>You opened this link inside an in-app browser (such as Messenger or WhatsApp). Sessions and home-screen install won't persist reliably here — open the link in Safari or Chrome before activating your device.</small></p>
-        <div class="flex-row" style="flex-wrap:wrap;gap:.45rem;margin-bottom:.5rem">
-          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" @click="copyText(cleanCurrentUrl(), 'Clean join link copied')">Copy Clean Link</button>
-          <a role="button" class="btn-green" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
+        <div class="inapp-action-btns">
+          <button type="button" class="btn-amber" @click="copyText(cleanCurrentUrl(), 'Clean join link copied')">Copy Clean Link</button>
+          <a role="button" class="btn-green" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
         </div>
         <input type="text" readonly :value="cleanCurrentUrl()" aria-label="Clean invite URL" style="margin:.25rem 0 .45rem;font-size:.8rem;padding:.35rem .5rem" @click="$event.target.select()" @focus="$event.target.select()" />
         <p x-show="isIos" style="margin:.25rem 0 .45rem"><small><strong>iPhone / iPad:</strong> Tap <code>•••</code> or the Safari icon &rarr; <strong>Open in External Browser</strong> (or paste the copied link into Safari).</small></p>
@@ -94,9 +94,9 @@
       <div class="alert-due" x-show="isInAppBrowser && !inAppBypass" style="margin-top:0;margin-bottom:.75rem">
         <strong>Open in Safari / Chrome first</strong>
         <p style="margin:.4rem 0 .55rem"><small>You opened this pairing link inside an in-app browser. Open it in Safari or Chrome first so your session is saved in your real browser instead of being consumed inside this in-app view.</small></p>
-        <div class="flex-row" style="flex-wrap:wrap;gap:.45rem;margin-bottom:.5rem">
-          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" @click="copyText(cleanCurrentUrl(), 'Clean pairing link copied')">Copy Clean Link</button>
-          <a role="button" class="btn-green" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
+        <div class="inapp-action-btns">
+          <button type="button" class="btn-amber" @click="copyText(cleanCurrentUrl(), 'Clean pairing link copied')">Copy Clean Link</button>
+          <a role="button" class="btn-green" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
         </div>
         <input type="text" readonly :value="cleanCurrentUrl()" aria-label="Clean pairing URL" style="margin:.25rem 0 .45rem;font-size:.8rem;padding:.35rem .5rem" @click="$event.target.select()" @focus="$event.target.select()" />
         <p x-show="isIos" style="margin:.25rem 0 .45rem"><small><strong>iPhone / iPad:</strong> Tap <code>•••</code> or the Safari icon &rarr; <strong>Open in External Browser</strong> (or paste the copied link into Safari).</small></p>
@@ -143,7 +143,7 @@
         </div>
       </article>
 
-      <article x-show="!isStandalone && !installDismissed && !isInAppBrowser && (deferredInstallPrompt || isIos)" x-cloak style="margin-bottom:.75rem">
+      <article x-show="tab === 'scan' && !isStandalone && !installDismissed && !isInAppBrowser && (deferredInstallPrompt || isIos)" x-cloak style="margin-bottom:.75rem">
         <div class="flex-between">
           <strong>Install RC Logger App</strong>
           <button type="button" class="outline" style="width:auto;margin:0;padding:.2rem .55rem;font-size:.8rem" @click="installDismissed = true">Dismiss</button>

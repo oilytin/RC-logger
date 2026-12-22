@@ -1,8 +1,8 @@
-<!-- Sub-tab pill navigation -->
-<div class="sub-tab-bar">
-  <button :class="accountSubTab === 'logs' && 'active'" @click="accountSubTab = 'logs'">📋 Activity Logs</button>
-  <button :class="accountSubTab === 'account' && 'active'" @click="accountSubTab = 'account'">📱 My Account &amp; Devices</button>
-  <button :class="accountSubTab === 'privacy' && 'active'" @click="accountSubTab = 'privacy'">🔒 Export &amp; Privacy</button>
+<!-- Sub-tab segmented control -->
+<div class="account-sub-tabs" role="tablist" aria-label="Account sections">
+  <button type="button" role="tab" :aria-selected="accountSubTab === 'logs'" :class="accountSubTab === 'logs' && 'active'" @click="accountSubTab = 'logs'">Activity</button>
+  <button type="button" role="tab" :aria-selected="accountSubTab === 'account'" :class="accountSubTab === 'account' && 'active'" @click="accountSubTab = 'account'">Account</button>
+  <button type="button" role="tab" :aria-selected="accountSubTab === 'privacy'" :class="accountSubTab === 'privacy' && 'active'" @click="accountSubTab = 'privacy'">Privacy</button>
 </div>
 
 <!-- ── Activity Logs ──────────────────────────────────── -->
@@ -11,7 +11,7 @@
     <strong>Pilot Logbook Summary</strong>
     <small style="color:var(--pico-muted-color)" x-text="`${analytics?.logbook?.total_flights || 0} flights · ${analytics?.logbook?.total_hours || 0} hrs`"></small>
   </div>
-  <div class="grid" style="gap:.5rem;margin-bottom:.5rem">
+  <div class="summary-grid-2">
     <div style="padding:.45rem .6rem;border:1px solid var(--pico-muted-border-color);border-radius:8px">
       <small style="color:var(--pico-muted-color)">Last 30 Days</small><br>
       <strong x-text="`${analytics?.logbook?.flights_30d || 0} flights`"></strong>
@@ -94,18 +94,25 @@
   </div>
   <p x-show="filteredLogs().length === 0" style="margin:.4rem 0"><small>No matching log entries.</small></p>
   <template x-for="l in filteredLogs()" :key="l.id">
-    <div style="padding:.45rem 0;border-bottom:1px solid var(--pico-muted-border-color)">
-      <strong x-text="l.event_type"></strong>
-      <span class="pill" style="font-size:.68rem;background:#0f766e" x-show="l.is_dual">TRAINING</span> ·
-      <span x-text="l.bat_code || ''"></span>
-      <span x-text="l.model_name ? '→ ' + l.model_name : ''"></span>
-      <span x-text="l.flight_mins ? `(${l.flight_mins}m)` : ''"></span>
-      <span x-show="l.is_dual && (l.trainee_label || l.trainee_name)" x-text="`· Trainee: ${l.trainee_label || l.trainee_name}${l.instructor_name ? ' (Inst: ' + l.instructor_name + ')' : ''}`"></span>
-      <span x-show="l.end_voltage" x-text="`· ${l.end_voltage}V (${l.per_cell_voltage}V/c)`"></span>
-      <span x-show="l.mah_used" x-text="`· ${l.mah_used}mAh (${l.capacity_pct}%)`"></span>
-      <span x-show="l.mah_replaced" x-text="`· +${l.mah_replaced}mAh (${l.capacity_pct}%)`"></span><br>
-      <small x-text="`${new Date(l.timestamp).toLocaleString()} ${l.location_name ? '· ' + l.location_name : ''} ${l.weather_summary ? '· ' + l.weather_summary : ''} ${l.override_note ? '· [' + l.override_note + ']' : ''}`"></small>
-      <div x-show="l.notes"><small style="color:var(--pico-muted-color)" x-text="l.notes"></small></div>
+    <div class="activity-row">
+      <div class="activity-line1">
+        <span class="badge" :class="eventBadgeClass(l.event_type)" x-text="eventBadgeLabel(l.event_type)"></span>
+        <span class="badge" style="background:#0f766e;color:#ccfbf1" x-show="l.is_dual">TRAINING</span>
+        <strong x-show="activityAssetLabel(l)" x-text="activityAssetLabel(l)"></strong>
+        <span x-show="l.flight_mins" x-text="`· ${l.flight_mins}m`"></span>
+        <span x-show="l.per_cell_voltage" x-text="`· ${Number(l.per_cell_voltage).toFixed(2)}V/c`"></span>
+        <span x-show="!l.per_cell_voltage && l.end_voltage" x-text="`· ${l.end_voltage}V`"></span>
+        <span x-show="l.mah_used" x-text="`· ${l.mah_used}mAh${l.capacity_pct != null ? ' (' + l.capacity_pct + '%)' : ''}`"></span>
+        <span x-show="l.mah_replaced" x-text="`· +${l.mah_replaced}mAh${l.capacity_pct != null ? ' (' + l.capacity_pct + '%)' : ''}`"></span>
+      </div>
+      <div class="activity-meta">
+        <span x-text="formatLogDateTime(l.timestamp)"></span>
+        <span x-show="l.location_name" x-text="'· ' + l.location_name"></span>
+        <span x-show="l.weather_summary" x-text="'· ' + l.weather_summary"></span>
+        <span x-show="l.is_dual && (l.trainee_label || l.trainee_name)" x-text="`· Trainee: ${l.trainee_label || l.trainee_name}${l.instructor_name ? ' (' + l.instructor_name + ')' : ''}`"></span>
+        <span class="activity-tag" x-show="formatOverrideTag(l.override_note)" x-text="formatOverrideTag(l.override_note)"></span>
+      </div>
+      <div x-show="l.notes" style="margin-top:.15rem"><small style="color:var(--pico-muted-color)" x-text="l.notes"></small></div>
     </div>
   </template>
 </article>
@@ -167,8 +174,7 @@
   </div>
 </article>
 
-<!-- ── Export & Privacy ──────────────────────────────── -->
-<article x-show="accountSubTab === 'privacy'" x-cloak>
+<article x-show="accountSubTab === 'account'" x-cloak>
   <strong>BMFA Fixed-Wing 'A' Certificate Training</strong>
   <p style="margin-bottom:.5rem"><small style="color:var(--pico-muted-color)">Privacy-by-default opt-in for club training sign-offs, training flights, and pre-flight briefings. <a href="/bmfa_a_guide.html">Open BMFA 'A' Training Guide ↗</a></small></p>
   <label style="display:flex;align-items:center;gap:.6rem;margin:0;cursor:pointer">
@@ -186,10 +192,27 @@
   </label>
 </article>
 
+<!-- ── Export & Privacy ──────────────────────────────── -->
+<article x-show="accountSubTab === 'privacy'" x-cloak>
+  <strong>Privacy, Support &amp; Feedback</strong>
+  <p><small>Send a data/privacy request, complaint, or bug report directly to Club App Administrators (max 3 per hour).</small></p>
+  <label>Category
+    <select x-model="supportForm.category">
+      <option value="Privacy / Data Request">Privacy / Data Request</option>
+      <option value="Complaint">Complaint</option>
+      <option value="Feedback / Bug">Feedback / Bug</option>
+    </select>
+  </label>
+  <label>Message <small>(10–2000 characters)</small>
+    <textarea rows="3" x-model="supportForm.message" minlength="10" maxlength="2000" placeholder="Describe your request, feedback, or issue..."></textarea>
+  </label>
+  <button type="button" :disabled="supportSubmitting" @click="submitSupportRequest()" x-text="supportSubmitting ? 'Sending...' : 'Submit Request'"></button>
+</article>
+
 <article x-show="accountSubTab === 'privacy'" x-cloak>
   <strong>Data &amp; Privacy (UK GDPR)</strong>
   <p><small><a href="/about">About, Credits &amp; Privacy Notice</a> · Export your logbook or restore a previously downloaded <code>rc-account-export.json</code> backup.</small></p>
-  <div class="grid">
+  <div class="export-btn-grid">
     <a href="/api/export/csv" role="button" class="outline">Export CSV</a>
     <a href="/api/export/json" role="button" class="outline">Export JSON</a>
   </div>
@@ -226,20 +249,4 @@
     <p style="margin:.25rem 0 .5rem"><small style="color:var(--pico-muted-color)">Permanently erase your account, sessions, models, batteries, transmitters, flying sites, logs, and uploaded photos. This cannot be undone.</small></p>
     <button type="button" class="outline" style="border-color:#dc2626;color:#dc2626;margin:0" @click="deleteAccount()">Delete Account &amp; All Data</button>
   </div>
-</article>
-
-<article x-show="accountSubTab === 'privacy'" x-cloak>
-  <strong>Privacy, Support &amp; Feedback</strong>
-  <p><small>Send a data/privacy request, complaint, or bug report directly to Club App Administrators (max 3 per hour).</small></p>
-  <label>Category
-    <select x-model="supportForm.category">
-      <option value="Privacy / Data Request">Privacy / Data Request</option>
-      <option value="Complaint">Complaint</option>
-      <option value="Feedback / Bug">Feedback / Bug</option>
-    </select>
-  </label>
-  <label>Message <small>(10–2000 characters)</small>
-    <textarea rows="3" x-model="supportForm.message" minlength="10" maxlength="2000" placeholder="Describe your request, feedback, or issue..."></textarea>
-  </label>
-  <button type="button" :disabled="supportSubmitting" @click="submitSupportRequest()" x-text="supportSubmitting ? 'Sending...' : 'Submit Request'"></button>
 </article>

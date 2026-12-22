@@ -90,8 +90,8 @@
       <small x-text="mr.title + (mr.due_reason ? ' (' + mr.due_reason + ')' : '')"></small>
     </div>
     <div class="flex-row" style="gap:.35rem;flex-shrink:0">
-      <button type="button" class="outline fleet-action-btn" style="border-color:#fde68a;color:#fef3c7" @click="markRuleDone(mr.id)">Mark Done</button>
-      <button type="button" class="outline fleet-action-btn" style="border-color:#f59e0b;color:#fde68a" x-show="scanIntent !== 'maintenance'" @click="setScanIntent('maintenance')">Service</button>
+      <button type="button" class="outline fleet-action-btn" @click="markRuleDone(mr.id)">Mark Done</button>
+      <button type="button" class="outline fleet-action-btn" x-show="scanIntent !== 'maintenance'" @click="setScanIntent('maintenance')">Service</button>
     </div>
   </div>
 </template>
