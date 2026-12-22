@@ -40,6 +40,9 @@ def about_and_privacy_page():
 </ul>
 <h3>Retention &amp; Your Rights</h3>
 <p>Accounts inactive for more than 24 months are deleted during annual housekeeping. Signed-in members can export all their data (CSV/JSON), restore a previous JSON export, or permanently erase their account, logs, and photos at any time from the <strong>Logs &amp; Account</strong> tab.</p>
+<h3>Cookies &amp; Local Storage (UK PECR)</h3>
+<p>This app uses only strictly necessary browser storage: the <code>rc_session</code> HttpOnly cookie to keep your device signed in, browser local storage for user preferences and offline queuing, and offline PWA caching (<code>sw.js</code>). No advertising, analytics, or tracking cookies are used.</p>
+<p><small>Note: Where PicoCSS is loaded from the jsDelivr CDN, that request processes your device's IP address to deliver the stylesheet.</small></p>
 <p><a href="/" role="button">← Back to Logger</a></p>
 </main></body></html>"""
 

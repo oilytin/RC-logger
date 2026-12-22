@@ -182,6 +182,7 @@ class MaintenanceLogPayload(BaseModel):
 class InvitePayload(BaseModel):
     label: str = ""
     role: Literal["member", "instructor", "admin"] = "member"
+    expires_hours: Optional[Literal[24, 168, 720]] = 168
 
 
 class TrainingOptInPayload(BaseModel):

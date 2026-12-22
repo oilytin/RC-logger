@@ -76,17 +76,20 @@ def admin_delete_user(target_id: str, admin=Depends(require_admin)):
 
 @router.post("/api/admin/users/{target_id}/reissue-link")
 def admin_reissue_user_link(target_id: str, admin=Depends(require_admin)):
-    """Create a single-use recovery/login link bound directly to an existing member account."""
+    """Create a single-use recovery/login link bound directly to an existing member account (24h expiry)."""
     raw_token = secrets.token_urlsafe(20)
+    now_dt = datetime.now(timezone.utc)
+    created_at = now_dt.replace(microsecond=0).isoformat()
+    expires_at = (now_dt + timedelta(hours=24)).replace(microsecond=0).isoformat()
     with get_db() as db:
         target = db.execute("SELECT id, display_name, role FROM users WHERE id = ?", (target_id,)).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="Member not found")
         db.execute(
-            "INSERT INTO invites (token_hash, role, label, created_by, created_at, user_id) VALUES (?, ?, ?, ?, ?, ?)",
-            (hash_token(raw_token), target["role"], f"Recovery: {target['display_name']}", admin["id"], now_iso(), target_id),
+            "INSERT INTO invites (token_hash, role, label, created_by, created_at, expires_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (hash_token(raw_token), target["role"], f"Recovery: {target['display_name']}", admin["id"], created_at, expires_at, target_id),
         )
-    return {"invite_url": f"{APP_BASE_URL}/join/{raw_token}"}
+    return {"invite_url": f"{APP_BASE_URL}/join/{raw_token}", "expires_at": expires_at}
 
 
 @router.post("/api/support")

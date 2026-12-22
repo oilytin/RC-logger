@@ -238,6 +238,7 @@ def init_db():
         add_col(db, "transmitters", "active_fault TEXT DEFAULT ''")
         add_col(db, "logs", "mah_estimated INTEGER NOT NULL DEFAULT 0")
         add_col(db, "invites", "user_id TEXT")
+        add_col(db, "invites", "expires_at TEXT")
 
         add_col(db, "users", "in_training INTEGER NOT NULL DEFAULT 0")
         add_col(db, "users", "ai_briefing_text TEXT DEFAULT ''")

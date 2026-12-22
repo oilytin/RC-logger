@@ -1,11 +1,17 @@
 <article>
   <strong>Club Admin: Member Invites</strong>
-  <div class="flex-row" style="margin-top:.5rem">
-    <input x-model="inviteLabel" placeholder="Member note (optional)" style="margin:0" />
-    <select x-model="inviteRole" style="width:auto;margin:0">
+  <div class="flex-row" style="margin-top:.5rem;flex-wrap:wrap">
+    <input x-model="inviteLabel" placeholder="Member note (optional)" style="margin:0;flex:1;min-width:150px" />
+    <select x-model="inviteRole" aria-label="Invite role" style="width:auto;margin:0">
       <option value="member">Member</option>
       <option value="instructor">Instructor</option>
       <option value="admin">Admin</option>
+    </select>
+    <select x-model="inviteExpiresHours" aria-label="Invite expiry" style="width:auto;margin:0">
+      <option value="24">24h</option>
+      <option value="168">7d</option>
+      <option value="720">30d</option>
+      <option value="">Never</option>
     </select>
     <button style="width:auto;margin:0" @click="generateInvite()">Create Invite</button>
   </div>
@@ -17,14 +23,21 @@
   <div x-show="pendingInvites.length > 0" style="margin-top:.85rem">
     <small style="color:var(--pico-muted-color)"><strong>Pending Invites (<span x-text="pendingInvites.length"></span>)</strong></small>
     <template x-for="inv in pendingInvites" :key="inv.token_hash">
-      <div class="flex-between" style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color);gap:.5rem">
+      <div class="flex-between" style="padding:.45rem 0;border-top:1px solid var(--pico-muted-border-color);gap:.5rem;flex-wrap:wrap">
         <div>
           <strong x-text="inv.label || 'Unlabeled'"></strong>
           <span class="pill" style="font-size:.7rem" x-text="(inv.role || 'member').toUpperCase()"></span>
-          <small x-text="formatAge(inv.created_at)"></small>
+          <span class="badge badge-due" style="font-size:.68rem" x-show="isInviteExpired(inv)">Expired</span>
+          <small x-text="formatAge(inv.created_at) + (isInviteExpired(inv) ? '' : ' · ' + formatInviteValidity(inv))"></small>
         </div>
         <div class="flex-row" style="gap:.35rem">
-          <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap" @click="reissueInvite(inv)">Resend / New Link</button>
+          <button
+            type="button"
+            :class="isInviteExpired(inv) ? 'btn-amber' : 'outline'"
+            style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap"
+            @click="reissueInvite(inv)"
+            x-text="isInviteExpired(inv) ? 'Reissue' : 'Resend / New Link'"
+          ></button>
           <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;white-space:nowrap;border-color:#dc2626;color:#dc2626" @click="cancelInvite(inv)">Cancel</button>
         </div>
       </div>

@@ -65,6 +65,17 @@ function rcApp() {
     needsAuth: false,
     joinToken: null,
     joinName: '',
+    joinStatusLoading: false,
+    joinStatus: null,
+    joinError: '',
+    joinSubmitting: false,
+    pairToken: null,
+    pairSubmitting: false,
+    pairError: '',
+    inAppBypass: false,
+    rescueBannerDismissed: false,
+    rescuePairUrl: '',
+    rescuePairBusy: false,
     toast: '',
     activeAlerts: [],
     notifStatus: ('Notification' in window && Notification.permission === 'granted') ? 'Notifications Enabled ✓' : 'Enable Device Notifications',
@@ -132,6 +143,7 @@ function rcApp() {
     newTx: { id: null, short_code: '', name: '', protocol: 'ELRS', total_hours: 0, is_club_asset: false, notes: '' },
     inviteLabel: '',
     inviteRole: 'member',
+    inviteExpiresHours: '168',
     generatedInvite: '',
     pendingInvites: [],
     adminUsers: [],
@@ -145,14 +157,15 @@ function rcApp() {
     logFilterEvent: 'ALL',
     showBenchInsights: false,
 
-    isInAppBrowser: /FBAN|FBAV|Instagram|WhatsApp|Line/i.test(navigator.userAgent),
+    isInAppBrowser: /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Orca-Android|Instagram|WhatsApp|Line|Snapchat|MicroMessenger|; wv\)/i.test(navigator.userAgent),
+    isAndroid: /Android/i.test(navigator.userAgent),
     isIos: /iPhone|iPad|iPod/i.test(navigator.userAgent),
-    isStandalone: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
+    isStandalone: Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true,
     deferredInstallPrompt: null,
     installDismissed: false,
 
     // Auto-scan toggle (persisted in localStorage)
-    autoScan: localStorage.getItem('rc_auto_scan') === '1',
+    autoScan: (() => { try { return localStorage.getItem('rc_auto_scan') === '1'; } catch (e) { return false; } })(),
 
     // Account sub-tab: 'logs' | 'account' | 'privacy'
     accountSubTab: 'logs',
@@ -195,15 +208,23 @@ function rcApp() {
       });
 
       const path = window.location.pathname;
-      if (path.startsWith('/join/')) {
-        this.joinToken = path.split('/join/')[1];
-        return;
+      const cleanPath = path.replace(/\/+$/, '');
+      if (cleanPath.startsWith('/join/')) {
+        const tok = cleanPath.slice('/join/'.length).replace(/\/+$/, '');
+        if (tok) {
+          this.joinToken = tok;
+          if (!this.isInAppBrowser) {
+            await this.checkJoinStatus();
+          }
+          return;
+        }
       }
-      if (path.startsWith('/pair/')) {
-        const pairToken = path.split('/pair/')[1];
-        const res = await fetch(`/api/pair/${pairToken}`, { method: 'POST' });
-        if (!res.ok) return alert('Pairing link expired or already used.');
-        window.history.replaceState({}, '', '/');
+      if (cleanPath.startsWith('/pair/')) {
+        const tok = cleanPath.slice('/pair/'.length).replace(/\/+$/, '');
+        if (tok) {
+          this.pairToken = tok;
+          return;
+        }
       }
 
       const cached = readStorageJson('rc_cached_state', null);
@@ -327,15 +348,137 @@ function rcApp() {
       }
     },
 
+    cleanCurrentUrl() {
+      return window.location.origin + window.location.pathname.replace(/\/+$/, '');
+    },
+
+    androidIntentUrl() {
+      const clean = this.cleanCurrentUrl();
+      const withoutScheme = clean.replace(/^https?:\/\//i, '');
+      const scheme = clean.startsWith('http://') ? 'http' : 'https';
+      return `intent://${withoutScheme}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(clean)};end`;
+    },
+
+    async bypassInAppGate() {
+      this.inAppBypass = true;
+      if (this.joinToken && !this.joinStatus && !this.joinStatusLoading) {
+        await this.checkJoinStatus();
+      }
+    },
+
+    async checkJoinStatus() {
+      if (!this.joinToken) return;
+      this.joinStatusLoading = true;
+      this.joinError = '';
+      try {
+        const res = await fetch(`/api/join/${encodeURIComponent(this.joinToken)}/status`);
+        if (res.ok) {
+          this.joinStatus = await res.json();
+        } else {
+          this.joinStatus = { valid: false, reason: 'invalid', is_recovery: false, display_name: null };
+        }
+      } catch (e) {
+        this.joinError = 'Could not verify invite link (offline or network error).';
+      } finally {
+        this.joinStatusLoading = false;
+      }
+    },
+
+    joinInvalidTitle() {
+      const reason = this.joinStatus?.reason;
+      if (reason === 'already_used') return 'Invite Link Already Used';
+      if (reason === 'expired') return 'Invite Link Expired';
+      return 'Invalid Invite Link';
+    },
+
+    joinInvalidMessage() {
+      const reason = this.joinStatus?.reason;
+      if (reason === 'already_used') {
+        return 'This invite link has already been redeemed. If you activated it in another browser, open the app there or ask a club admin for a recovery link.';
+      }
+      if (reason === 'expired') {
+        return 'This invite link has expired. Ask a club administrator to reissue a fresh link.';
+      }
+      return 'This invite link is not recognised. Check you copied the full URL or ask a club administrator for a new invite link.';
+    },
+
     async submitJoin() {
-      const res = await fetch(`/api/join/${this.joinToken}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: this.joinName })
-      });
-      if (!res.ok) return alert('Invalid or already used invite link.');
-      window.history.replaceState({}, '', '/');
-      this.joinToken = null;
-      await this.refreshState();
+      if (!this.joinToken || this.joinSubmitting) return;
+      this.joinSubmitting = true;
+      this.joinError = '';
+      try {
+        const res = await fetch(`/api/join/${encodeURIComponent(this.joinToken)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ display_name: this.joinStatus?.is_recovery ? '' : this.joinName })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.detail || 'Unable to activate device. Please try again.';
+          this.joinError = msg;
+          alert(msg);
+          return;
+        }
+        window.history.replaceState({}, '', '/');
+        this.joinToken = null;
+        this.joinStatus = null;
+        this.joinError = '';
+        await this.refreshState();
+        this.detectGeofence();
+      } catch (e) {
+        const msg = 'Network error activating device. Please check your connection.';
+        this.joinError = msg;
+        alert(msg);
+      } finally {
+        this.joinSubmitting = false;
+      }
+    },
+
+    async submitPair() {
+      if (!this.pairToken || this.pairSubmitting) return;
+      this.pairSubmitting = true;
+      this.pairError = '';
+      try {
+        const res = await fetch(`/api/pair/${encodeURIComponent(this.pairToken)}`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.detail || 'Pairing link expired or already used.';
+          this.pairError = msg;
+          alert(msg);
+          return;
+        }
+        window.history.replaceState({}, '', '/');
+        this.pairToken = null;
+        this.pairError = '';
+        await this.refreshState();
+        this.detectGeofence();
+        this.notify('Device paired');
+      } catch (e) {
+        const msg = 'Network error pairing device. Please check your connection.';
+        this.pairError = msg;
+        alert(msg);
+      } finally {
+        this.pairSubmitting = false;
+      }
+    },
+
+    async generateBrowserTransferLink() {
+      if (this.rescuePairBusy) return;
+      this.rescuePairBusy = true;
+      try {
+        const res = await fetch('/api/pair-device', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.pair_url) {
+          alert(data.detail || 'Unable to generate browser transfer link.');
+          return;
+        }
+        this.rescuePairUrl = data.pair_url;
+        await this.copyText(data.pair_url, '5-minute transfer link copied');
+      } catch (e) {
+        alert('Network error generating transfer link.');
+      } finally {
+        this.rescuePairBusy = false;
+      }
     },
 
     async refreshState() {
@@ -1918,15 +2061,39 @@ function rcApp() {
       this.notify('Device signed out');
     },
 
+    isInviteExpired(inv) {
+      if (!inv) return false;
+      if (inv.is_expired) return true;
+      if (!inv.expires_at) return false;
+      const ms = new Date(inv.expires_at).getTime();
+      return Number.isFinite(ms) && ms <= Date.now();
+    },
+
+    formatInviteValidity(inv) {
+      if (!inv || !inv.expires_at) return 'Never expires';
+      const diffMs = new Date(inv.expires_at).getTime() - Date.now();
+      if (!Number.isFinite(diffMs) || diffMs <= 0) return 'Expired';
+      const mins = Math.ceil(diffMs / 60000);
+      if (mins < 60) return `Expires in ${mins}m`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `Expires in ${hrs}h`;
+      const days = Math.floor(hrs / 24);
+      const remHrs = hrs % 24;
+      return remHrs > 0 ? `Expires in ${days}d ${remHrs}h` : `Expires in ${days}d`;
+    },
+
     async generateInvite() {
+      const expires_hours = this.inviteExpiresHours ? Number(this.inviteExpiresHours) : null;
       const res = await fetch('/api/invites', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label: this.inviteLabel, role: this.inviteRole })
+        body: JSON.stringify({ label: this.inviteLabel, role: this.inviteRole, expires_hours })
       });
-      if (res.ok) {
-        this.generatedInvite = (await res.json()).invite_url;
-        await this.loadPendingInvites();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return alert(data.detail || 'Unable to create invite');
       }
+      this.generatedInvite = (await res.json()).invite_url;
+      await this.loadPendingInvites();
     },
 
     async loadPendingInvites() {
@@ -1958,6 +2125,7 @@ function rcApp() {
       this.reissuedUserLink = data.invite_url;
       this.reissuedUserName = u.display_name;
       await this.copyText(data.invite_url, `Login link copied for ${u.display_name}`);
+      await this.loadPendingInvites();
     },
 
     async shareLink(url, title = 'RC Logger Link') {

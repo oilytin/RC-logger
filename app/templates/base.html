@@ -7,12 +7,12 @@
   <link rel="manifest" href="/manifest.json" />
   <title>{{ club_name }} — RC Logger</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
-  <link rel="stylesheet" href="/static/theme.css" />
+  <link rel="stylesheet" href="/static/theme.css?v=39" />
   <style>[x-cloak] { display: none !important; }</style>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
   <script src="/static/jsQR.js"></script>
   <script src="/static/training.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=39"></script>
 </head>
 <body x-data="rcApp()">
 
@@ -39,28 +39,111 @@
     </template>
 
     <article x-show="joinToken" x-cloak>
-      <h3>Join {{ club_name }}</h3>
-      <div class="alert-due" x-show="isInAppBrowser" style="margin-bottom:.75rem">
-        <strong>In-App Browser Detected</strong><br>
-        <small>Copy this link and open it in <strong>Chrome</strong> or <strong>Safari</strong> before tapping <strong>Activate Device</strong> so your login session is saved properly.</small>
-        <div style="margin-top:.5rem">
-          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .75rem;font-size:.85rem" @click="copyText(window.location.href, 'Join link copied')">Copy Join Link</button>
+      <h3 x-text="joinStatus?.is_recovery ? 'Reconnect to {{ club_name }}' : 'Join {{ club_name }}'"></h3>
+
+      <div class="alert-due" x-show="isInAppBrowser && !inAppBypass" style="margin-top:0;margin-bottom:.75rem">
+        <strong>Open in Safari / Chrome first</strong>
+        <p style="margin:.4rem 0 .55rem"><small>You opened this link inside an in-app browser (such as Messenger or WhatsApp). Sessions and home-screen install won't persist reliably here — open the link in Safari or Chrome before activating your device.</small></p>
+        <div class="flex-row" style="flex-wrap:wrap;gap:.45rem;margin-bottom:.5rem">
+          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" @click="copyText(cleanCurrentUrl(), 'Clean join link copied')">Copy Clean Link</button>
+          <a role="button" class="btn-green" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
+        </div>
+        <input type="text" readonly :value="cleanCurrentUrl()" aria-label="Clean invite URL" style="margin:.25rem 0 .45rem;font-size:.8rem;padding:.35rem .5rem" @click="$event.target.select()" @focus="$event.target.select()" />
+        <p x-show="isIos" style="margin:.25rem 0 .45rem"><small><strong>iPhone / iPad:</strong> Tap <code>•••</code> or the Safari icon &rarr; <strong>Open in External Browser</strong> (or paste the copied link into Safari).</small></p>
+        <p x-show="!isAndroid && !isIos" style="margin:.25rem 0 .45rem"><small>Paste the copied link into Chrome, Safari, or your main browser.</small></p>
+        <details class="pairing-toggle">
+          <summary>I'm already in Chrome/Safari — continue anyway</summary>
+          <div style="margin-top:.4rem">
+            <button type="button" class="outline" style="width:auto;margin:0;padding:.3rem .7rem;font-size:.82rem" @click="bypassInAppGate()">Continue anyway</button>
+          </div>
+        </details>
+      </div>
+
+      <div x-show="!isInAppBrowser || inAppBypass">
+        <p x-show="joinStatusLoading"><small>Checking invite link…</small></p>
+
+        <div x-show="!joinStatusLoading && joinStatus && !joinStatus.valid" style="margin-bottom:.75rem">
+          <div class="alert-danger" style="margin-bottom:.75rem">
+            <strong x-text="joinInvalidTitle()"></strong><br>
+            <small x-text="joinInvalidMessage()"></small>
+          </div>
+          <a href="/" role="button" class="outline" style="width:auto">Back to Logger</a>
+        </div>
+
+        <div x-show="!joinStatusLoading && (!joinStatus || joinStatus.valid)">
+          <div x-show="joinStatus?.is_recovery" style="margin-bottom:.75rem">
+            <p style="margin-bottom:.5rem">Reconnect device for <strong x-text="joinStatus?.display_name || 'your account'"></strong>.</p>
+          </div>
+          <div x-show="!joinStatus?.is_recovery">
+            <p>No email or password required. Enter your name or callsign to pair this device.</p>
+            <input type="text" x-model="joinName" placeholder="e.g. Tony O." maxlength="50" />
+          </div>
+          <div class="alert-danger" x-show="joinError" style="margin-bottom:.75rem">
+            <small x-text="joinError"></small>
+          </div>
+          <button type="button" class="hero-btn btn-green" :disabled="joinSubmitting" @click="submitJoin()" x-text="joinSubmitting ? 'Activating...' : (joinStatus?.is_recovery ? 'Reconnect Device' : 'Activate Device')"></button>
         </div>
       </div>
-      <p>No email or password required. Enter your name or callsign to pair this device.</p>
-      <input type="text" x-model="joinName" placeholder="e.g. Tony O." maxlength="50" />
-      <button class="hero-btn btn-green" @click="submitJoin()">Activate Device</button>
-      <small><a href="/about">About &amp; Privacy Notice</a></small>
+
+      <div style="margin-top:.65rem"><small><a href="/about">About &amp; Privacy Notice</a></small></div>
     </article>
 
-    <article x-show="!joinToken && needsAuth" x-cloak>
+    <article x-show="!joinToken && pairToken" x-cloak>
+      <h3>Pair This Device</h3>
+
+      <div class="alert-due" x-show="isInAppBrowser && !inAppBypass" style="margin-top:0;margin-bottom:.75rem">
+        <strong>Open in Safari / Chrome first</strong>
+        <p style="margin:.4rem 0 .55rem"><small>You opened this pairing link inside an in-app browser. Open it in Safari or Chrome first so your session is saved in your real browser instead of being consumed inside this in-app view.</small></p>
+        <div class="flex-row" style="flex-wrap:wrap;gap:.45rem;margin-bottom:.5rem">
+          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" @click="copyText(cleanCurrentUrl(), 'Clean pairing link copied')">Copy Clean Link</button>
+          <a role="button" class="btn-green" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" x-show="isAndroid" :href="androidIntentUrl()">Open in Chrome / Browser</a>
+        </div>
+        <input type="text" readonly :value="cleanCurrentUrl()" aria-label="Clean pairing URL" style="margin:.25rem 0 .45rem;font-size:.8rem;padding:.35rem .5rem" @click="$event.target.select()" @focus="$event.target.select()" />
+        <p x-show="isIos" style="margin:.25rem 0 .45rem"><small><strong>iPhone / iPad:</strong> Tap <code>•••</code> or the Safari icon &rarr; <strong>Open in External Browser</strong> (or paste the copied link into Safari).</small></p>
+        <p x-show="!isAndroid && !isIos" style="margin:.25rem 0 .45rem"><small>Paste the copied link into Chrome, Safari, or your main browser.</small></p>
+        <details class="pairing-toggle">
+          <summary>I'm already in Chrome/Safari — continue anyway</summary>
+          <div style="margin-top:.4rem">
+            <button type="button" class="outline" style="width:auto;margin:0;padding:.3rem .7rem;font-size:.82rem" @click="bypassInAppGate()">Continue anyway</button>
+          </div>
+        </details>
+      </div>
+
+      <div x-show="!isInAppBrowser || inAppBypass">
+        <p>Tap below to link this browser to your {{ club_name }} RC Logger account. Pairing links are single-use and valid for 5 minutes.</p>
+        <div class="alert-danger" x-show="pairError" style="margin-bottom:.75rem">
+          <small x-text="pairError"></small>
+        </div>
+        <button type="button" class="hero-btn btn-green" :disabled="pairSubmitting" @click="submitPair()" x-text="pairSubmitting ? 'Pairing...' : 'Pair This Device'"></button>
+      </div>
+
+      <div style="margin-top:.65rem"><small><a href="/about">About &amp; Privacy Notice</a></small></div>
+    </article>
+
+    <article x-show="!joinToken && !pairToken && needsAuth" x-cloak>
       <h3>Club Member Access Required</h3>
       <p>Ask your club administrator for a one-time invite link, or open a 5-minute device pairing link from an existing device.</p>
       <small><a href="/about">About &amp; Privacy Notice</a></small>
     </article>
 
-    <div x-show="!joinToken && !needsAuth" x-cloak>
-      <article x-show="!isStandalone && !installDismissed && (deferredInstallPrompt || isIos)" x-cloak style="margin-bottom:.75rem">
+    <div x-show="!joinToken && !pairToken && !needsAuth" x-cloak>
+      <article class="alert-due" x-show="isInAppBrowser && !rescueBannerDismissed" x-cloak style="margin-top:0;margin-bottom:.75rem">
+        <div class="flex-between">
+          <strong>Move to Safari / Chrome</strong>
+          <button type="button" class="outline" style="width:auto;margin:0;padding:.2rem .55rem;font-size:.8rem" @click="rescueBannerDismissed = true">Dismiss</button>
+        </div>
+        <p style="margin:.4rem 0 .55rem"><small>You're running inside an in-app browser where sessions and PWA home-screen install won't persist reliably. Generate a 5-minute transfer link and paste it into Safari or Chrome.</small></p>
+        <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.4rem .85rem;font-size:.85rem" :disabled="rescuePairBusy" @click="generateBrowserTransferLink()" x-text="rescuePairBusy ? 'Generating...' : 'Generate Browser Transfer Link'"></button>
+        <div x-show="rescuePairUrl" x-cloak style="margin-top:.55rem">
+          <div class="flex-row" style="gap:.4rem">
+            <input type="text" readonly :value="rescuePairUrl" aria-label="Browser transfer link" style="margin:0;font-size:.8rem;padding:.35rem .5rem" @click="$event.target.select()" @focus="$event.target.select()" />
+            <button type="button" class="outline" style="width:auto;margin:0;padding:.3rem .6rem;font-size:.8rem;white-space:nowrap" @click="copyText(rescuePairUrl, 'Transfer link copied')">Copy</button>
+          </div>
+          <small style="display:block;margin-top:.3rem">Valid for 5 minutes. Paste into Safari or Chrome, then tap <strong>Pair This Device</strong>.</small>
+        </div>
+      </article>
+
+      <article x-show="!isStandalone && !installDismissed && !isInAppBrowser && (deferredInstallPrompt || isIos)" x-cloak style="margin-bottom:.75rem">
         <div class="flex-between">
           <strong>Install RC Logger App</strong>
           <button type="button" class="outline" style="width:auto;margin:0;padding:.2rem .55rem;font-size:.8rem" @click="installDismissed = true">Dismiss</button>
@@ -81,7 +164,7 @@
     </div>
   </main>
 
-  <nav class="bottom-nav" x-show="!joinToken && !needsAuth" x-cloak>
+  <nav class="bottom-nav" x-show="!joinToken && !pairToken && !needsAuth" x-cloak>
     <button :class="tab === 'scan' && 'active'" @click="tab = 'scan'">Scan</button>
     <button :class="tab === 'fleet' && 'active'" @click="tab = 'fleet'">Fleet</button>
     <button x-show="state.user && (state.user.role === 'instructor' || state.user.role === 'admin' || state.user.in_training)" x-cloak :class="tab === 'training' && 'active'" @click="tab = 'training'">Training</button>
