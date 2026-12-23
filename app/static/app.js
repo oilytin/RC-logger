@@ -147,6 +147,7 @@ function rcApp() {
     generatedInvite: '',
     pendingInvites: [],
     adminUsers: [],
+    showHealthyClubAssets: false,
     membersExpanded: true,
     expandedMemberId: null,
     memberSearch: '',
@@ -695,7 +696,8 @@ function rcApp() {
           this.selectedBat1Id = flightBats[0].id;
           this.selectedBat2Id = flightBats[1]?.id || '';
         } else if (m.power_source === 'Electric') {
-          const compat = this.sortedBatteries('flight', m).filter(b => b.status === 'READY');
+          const compat = this.sortedBatteries('flight', m)
+            .filter(b => b.status === 'READY' && !b.active_fault && this.isBatteryCompatibleWithModel(b, m));
           this.selectedBat1Id = compat[0]?.id || '';
           this.selectedBat2Id = (m.packs_per_flight === 2 && compat[1]) ? compat[1].id : '';
         } else {
@@ -744,8 +746,10 @@ function rcApp() {
         this.selectedRxBatId = m.rx_battery_id || '';
       }
       if (autoPickBat && !this.trayBatteries().length && m.power_source === 'Electric') {
-        const compat = this.sortedBatteries('flight', m).filter(b => b.status === 'READY');
+        const compat = this.sortedBatteries('flight', m)
+          .filter(b => b.status === 'READY' && !b.active_fault && this.isBatteryCompatibleWithModel(b, m));
         this.selectedBat1Id = compat[0]?.id || '';
+        this.selectedBat2Id = (m.packs_per_flight === 2 && compat[1]) ? compat[1].id : '';
       }
     },
 
@@ -908,12 +912,30 @@ function rcApp() {
 
     replacedPctText() {
       const bats = this.trayBatteries();
-      const totalCap = bats.length
-        ? bats.reduce((sum, b) => sum + (b.capacity_mah || 0), 0)
-        : (this.primaryBattery()?.capacity_mah || 0);
+      const totalCap = bats.reduce((sum, b) => sum + (b.capacity_mah || 0), 0);
       if (!this.chargeMahReplaced || !totalCap) return '';
       const pct = Math.round((this.chargeMahReplaced / totalCap) * 100);
       return `Replaced: ${pct}% ${pct > 80 ? '⚠️ >80%' : ''}`;
+    },
+
+    batteryTargetLabel() {
+      const bats = this.trayBatteries();
+      if (!bats.length) return '';
+      if (bats.length === 1) return `${bats[0].short_code} — ${bats[0].label}`;
+      return `${bats.length} Packs (${bats.map(b => b.short_code).join(', ')})`;
+    },
+
+    faultedTargetBatteries() {
+      return this.trayBatteries().filter(b => Boolean(b.active_fault));
+    },
+
+    batteryChargeBlockedByFault() {
+      const faulted = this.faultedTargetBatteries();
+      if (!faulted.length) return '';
+      if (faulted.length === 1) {
+        return `${faulted[0].short_code} has an active fault (${faulted[0].active_fault}). Mark it repaired before charging.`;
+      }
+      return `Faulted packs (${faulted.map(b => b.short_code).join(', ')}) must be repaired before charging.`;
     },
 
     chemMeta(chem) {
@@ -977,8 +999,8 @@ function rcApp() {
       const m = this.trayModel();
       const b = this.trayBatteries()[0];
       const t = this.trayTx();
-      if (m) return `${m.power_source} · ${m.total_flights} flights · ${(m.total_air_mins / 60).toFixed(1)} hrs`;
-      if (b) return `${b.chemistry || 'LiPo'} ${b.cell_count}S ${b.capacity_mah}mAh · ${b.cycle_count} cycles ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''}`;
+      if (m) return `${m.power_source} · ${m.total_flights} ${m.total_flights === 1 ? 'flight' : 'flights'} · ${(m.total_air_mins / 60).toFixed(1)} hrs`;
+      if (b) return `${b.chemistry || 'LiPo'} ${b.cell_count}S ${b.capacity_mah}mAh · ${b.cycle_count} ${b.cycle_count === 1 ? 'cycle' : 'cycles'} ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''}`;
       if (t) return `${t.protocol} · ${t.total_hours} stick hrs`;
       return '';
     },
@@ -1023,16 +1045,43 @@ function rcApp() {
       return parts.join(' · ');
     },
 
+    isBatteryCompatibleWithModel(b, m) {
+      if (!b || !m) return true;
+      if (m.min_cells && b.cell_count < m.min_cells) return false;
+      if (m.max_cells && b.cell_count > m.max_cells) return false;
+      if (m.min_mah && b.capacity_mah < m.min_mah) return false;
+      if (m.max_mah && b.capacity_mah > m.max_mah) return false;
+      return true;
+    },
+
+    faultedCompatibleBatteryNote() {
+      if (!this.isFlightMode() || !this.needsFlightBattery() || this.selectedBat1Id) return '';
+      if (this.trayBatteries().some(b => (b.pack_role || 'flight') === 'flight')) return '';
+      const m = this.activeModel();
+      if (!m || m.power_source !== 'Electric') return '';
+      const allCompat = this.activeBatteries()
+        .filter(b => (b.pack_role || 'flight') === 'flight' && this.isBatteryCompatibleWithModel(b, m));
+      const healthyReady = allCompat.filter(b => b.status === 'READY' && !b.active_fault);
+      if (healthyReady.length > 0) return '';
+      const faulted = allCompat.filter(b => Boolean(b.active_fault));
+      if (!faulted.length) return '';
+      if (faulted.length === 1) return `Compatible battery ${faulted[0].short_code} has an active fault`;
+      return `Compatible batteries (${faulted.map(b => b.short_code).join(', ')}) have active faults`;
+    },
+
     sortedBatteries(roleFilter = null, model = null) {
       return this.activeBatteries()
         .filter(b => !roleFilter || (b.pack_role || 'flight') === roleFilter)
         .sort((a, b) => {
+          const aFault = a.active_fault ? 1 : 0;
+          const bFault = b.active_fault ? 1 : 0;
+          if (aFault !== bFault) return aFault - bFault;
           const aReady = a.status === 'READY' ? 0 : 1;
           const bReady = b.status === 'READY' ? 0 : 1;
           if (aReady !== bReady) return aReady - bReady;
           if (model) {
-            const aFit = (!model.min_cells || a.cell_count >= model.min_cells) && (!model.max_cells || a.cell_count <= model.max_cells) ? 0 : 1;
-            const bFit = (!model.min_cells || b.cell_count >= model.min_cells) && (!model.max_cells || b.cell_count <= model.max_cells) ? 0 : 1;
+            const aFit = this.isBatteryCompatibleWithModel(a, model) ? 0 : 1;
+            const bFit = this.isBatteryCompatibleWithModel(b, model) ? 0 : 1;
             if (aFit !== bFit) return aFit - bFit;
           }
           return (a.short_code || '').localeCompare(b.short_code || '');
@@ -1392,6 +1441,7 @@ function rcApp() {
 
     async executeBatteryAction(ev) {
       if (this.batchMismatchError()) return;
+      if (ev === 'CHARGE' && this.batteryChargeBlockedByFault()) return;
       const bats = this.trayBatteries();
       if (!bats.length) return;
       const ids = bats.map(b => b.id);
@@ -1457,17 +1507,50 @@ function rcApp() {
         const key = `${type}_${item.id}`;
         if (seen.has(key)) return;
         seen.add(key);
-        out.push({ type, id: item.id, label, fault: item.active_fault });
+        out.push({
+          type,
+          id: item.id,
+          label,
+          fault: item.active_fault,
+          is_club_asset: Boolean(item.is_club_asset)
+        });
       };
-      const m = this.trayModel() || this.state.models.find(x => x.id === this.selectedModelId);
-      if (m) pushAsset('model', m, `${m.short_code} · ${m.name}`);
-      for (const b of this.trayBatteries()) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
-      for (const bid of [this.selectedBat1Id, this.selectedBat2Id, this.selectedRxBatId]) {
-        const b = this.state.batteries.find(x => x.id === bid);
-        if (b) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+
+      if (this.isFlightMode()) {
+        const m = this.trayModel() || this.state.models.find(x => x.id === this.selectedModelId);
+        if (m) pushAsset('model', m, `${m.short_code} · ${m.name}`);
+        for (const b of this.trayBatteries()) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+        const flightBatIds = [];
+        if (this.needsFlightBattery() && this.selectedBat1Id) flightBatIds.push(this.selectedBat1Id);
+        if (this.needsSecondBattery() && this.selectedBat2Id) flightBatIds.push(this.selectedBat2Id);
+        if (this.needsRxBattery() && this.selectedRxBatId) flightBatIds.push(this.selectedRxBatId);
+        for (const bid of flightBatIds) {
+          const b = this.state.batteries.find(x => x.id === bid);
+          if (b) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+        }
+        const t = this.trayTx() || this.state.transmitters.find(x => x.id === this.selectedTxId);
+        if (t) pushAsset('transmitter', t, `${t.short_code} · ${t.name}`);
+        return out;
       }
-      const t = this.trayTx() || this.state.transmitters.find(x => x.id === this.selectedTxId);
-      if (t) pushAsset('transmitter', t, `${t.short_code} · ${t.name}`);
+
+      if (this.isBatteryMode()) {
+        for (const b of this.trayBatteries()) pushAsset('battery', b, `${b.short_code} · ${b.label}`);
+        return out;
+      }
+
+      if (this.isMaintenanceMode() || this.isFaultMode()) {
+        const target = this.quickTargetAsset();
+        if (target) {
+          const item = target.asset_type === 'model'
+            ? this.state.models.find(x => x.id === target.asset_id)
+            : (target.asset_type === 'battery'
+              ? this.state.batteries.find(x => x.id === target.asset_id)
+              : this.state.transmitters.find(x => x.id === target.asset_id));
+          if (item) pushAsset(target.asset_type, item, target.label);
+        }
+        return out;
+      }
+
       return out;
     },
 
@@ -1583,6 +1666,7 @@ function rcApp() {
       const res = await fetch(`/api/assets/${assetType}/${assetId}/clear-fault`, { method: 'POST' });
       if (!res.ok) return alert('Unable to mark fault repaired');
       await this.refreshState();
+      await this.loadAnalytics();
       this.notify('Fault marked repaired');
     },
 
@@ -2355,6 +2439,109 @@ function rcApp() {
       });
       const lastPt = pts[pts.length - 1].split(',');
       return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;overflow:visible" aria-hidden="true"><polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" /><circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.4" fill="${strokeColor}" /></svg>`;
+    },
+
+    clubAllAssetItems() {
+      const ca = this.analytics?.club_assets;
+      if (!ca) return [];
+      const out = [];
+      for (const m of (ca.models || [])) {
+        const cells = m.min_cells ? ` · ${m.min_cells}${m.max_cells && m.max_cells !== m.min_cells ? '-' + m.max_cells : ''}S` : '';
+        out.push({
+          type: 'model',
+          type_label: 'MODEL',
+          id: m.id,
+          short_code: m.short_code,
+          name: m.name,
+          fault: m.active_fault || '',
+          meta: `${m.total_flights} ${m.total_flights === 1 ? 'flight' : 'flights'} · ${m.total_hours} hrs${cells}`,
+          status_text: m.power_source || '',
+          status_cls: 'badge-maint-ok',
+          service_badge: this.clubAssetServiceBadge(m)
+        });
+      }
+      for (const b of (ca.batteries || [])) {
+        const par = b.parallel_count > 1 ? `${b.parallel_count}P` : '';
+        const sorties = b.pack_role !== 'flight' ? ` · ${b.flights_since_charge}/${b.max_flights_per_charge} sorties` : '';
+        const stText = b.rx_due ? 'Charge Due' : (b.over_48h_full ? '48h+ Full' : (b.status === 'DISCHARGED' ? 'NEEDS CHARGE' : b.status));
+        const stCls = b.rx_due ? 'badge-due' : (b.over_48h_full ? 'DISCHARGED' : b.status);
+        out.push({
+          type: 'battery',
+          type_label: 'BATTERY',
+          id: b.id,
+          short_code: b.short_code,
+          name: b.label,
+          fault: b.active_fault || '',
+          meta: `${b.chemistry} ${b.cell_count}S${par} ${b.capacity_mah}mAh · ${b.cycle_count} ${b.cycle_count === 1 ? 'cycle' : 'cycles'}${sorties}`,
+          status_text: stText,
+          status_cls: stCls,
+          service_badge: this.clubAssetServiceBadge(b)
+        });
+      }
+      for (const t of (ca.transmitters || [])) {
+        out.push({
+          type: 'transmitter',
+          type_label: 'TX',
+          id: t.id,
+          short_code: t.short_code,
+          name: t.name,
+          fault: t.active_fault || '',
+          meta: `${t.protocol ? t.protocol + ' · ' : ''}${t.total_hours} hrs`,
+          status_text: '',
+          status_cls: '',
+          service_badge: this.clubAssetServiceBadge(t)
+        });
+      }
+      return out;
+    },
+
+    clubFaultyAssets() {
+      return this.clubAllAssetItems().filter((x) => Boolean(x.fault));
+    },
+
+    clubHealthyAssets() {
+      return this.clubAllAssetItems().filter((x) => !x.fault);
+    },
+
+    clubAssetServiceBadge(item) {
+      if (!item || !item.service_label) return null;
+      if (item.service_due) return { cls: 'badge-due', text: `Service due · ${item.service_label}` };
+      if (item.service_near_due) return { cls: 'badge-near-due', text: item.service_label };
+      return { cls: 'badge-maint-ok', text: item.service_label };
+    },
+
+    clubInsightsTotalActiveFaults() {
+      const c = this.analytics?.club_insights?.active_fault_counts;
+      if (!c) return 0;
+      return (c.models || 0) + (c.batteries || 0) + (c.transmitters || 0);
+    },
+
+    clubInsightsActiveFaultLine() {
+      const c = this.analytics?.club_insights?.active_fault_counts;
+      if (!c) return '';
+      const parts = [];
+      if (c.models > 0) parts.push(`${c.models} ${c.models === 1 ? 'model' : 'models'}`);
+      if (c.batteries > 0) parts.push(`${c.batteries} ${c.batteries === 1 ? 'pack' : 'packs'}`);
+      if (c.transmitters > 0) parts.push(`${c.transmitters} ${c.transmitters === 1 ? 'transmitter' : 'transmitters'}`);
+      return parts.length ? `Active club-wide: ${parts.join(' · ')}` : '';
+    },
+
+    jumpToFleetAsset(assetType, shortCode) {
+      const code = (shortCode || '').trim();
+      this.tab = 'fleet';
+      if (assetType === 'model') {
+        this.fleetSections.models = true;
+        this.modFilter = 'all';
+        this.modSearch = code;
+      } else if (assetType === 'battery') {
+        this.fleetSections.batteries = true;
+        this.batFilter = 'all';
+        this.batSearch = code;
+      } else if (assetType === 'transmitter') {
+        this.fleetSections.transmitters = true;
+        this.txFilter = 'all';
+        this.txSearch = code;
+      }
     },
 
     toggleMemberRow(uid) {

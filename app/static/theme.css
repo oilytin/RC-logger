@@ -349,6 +349,102 @@ label .qr-code-hint {
   padding-left: 0.25rem;
 }
 
+/* ── Admin Club Assets & Quiet Fault Indicators ────────── */
+.club-summary-block {
+  margin-bottom: 0.65rem;
+}
+.fault-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+}
+.status-fault-subtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #fca5a5;
+  white-space: nowrap;
+}
+.club-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.45rem;
+  background: var(--member-row-bg);
+  border: 1px solid var(--member-row-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.club-row:last-child {
+  margin-bottom: 0;
+}
+.club-row-fault {
+  border-left: 3px solid rgba(220, 38, 38, 0.75);
+}
+.club-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  line-height: 1.3;
+}
+.club-type-micro {
+  display: block;
+  margin-bottom: 0.1rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pico-muted-color);
+  line-height: 1.2;
+}
+.club-fault-desc {
+  display: block;
+  color: #fca5a5;
+  font-size: 0.78rem;
+  margin-top: 0.18rem;
+  line-height: 1.35;
+}
+.btn-fault-repair {
+  border-color: rgba(220, 38, 38, 0.65);
+  color: #fca5a5;
+}
+.club-quiet-fault-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.4rem;
+  color: #fca5a5;
+}
+.club-quiet-fault-line small {
+  color: inherit;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .status-fault-subtle,
+  :root:not([data-theme="dark"]) .club-fault-desc,
+  :root:not([data-theme="dark"]) .btn-fault-repair,
+  :root:not([data-theme="dark"]) .club-quiet-fault-line {
+    color: #b91c1c;
+  }
+}
+[data-theme="light"] .status-fault-subtle,
+[data-theme="light"] .club-fault-desc,
+[data-theme="light"] .btn-fault-repair,
+[data-theme="light"] .club-quiet-fault-line {
+  color: #b91c1c;
+}
+
 /* ── Fleet filter pill bar ──────────────────────────────── */
 .sub-tab-bar {
   display: flex;

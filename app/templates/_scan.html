@@ -78,7 +78,7 @@
       <strong x-text="'FAULT — ' + f.label"></strong><br>
       <small x-text="f.fault"></small>
     </div>
-    <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" @click="clearAssetFault(f.type, f.id)">Mark Repaired</button>
+    <button type="button" class="outline fleet-action-btn" style="border-color:#fca5a5;color:#fee2e2" x-show="!f.is_club_asset || isStaffRole()" @click="clearAssetFault(f.type, f.id)">Mark Repaired</button>
   </div>
 </template>
 
@@ -103,7 +103,7 @@
       <img class="thumb" :src="primaryPhoto()" x-show="primaryPhoto()" />
       <div>
         <strong style="font-size:1.2rem" x-text="workbenchTitle()"></strong>
-        <span class="badge" :class="primaryBattery()?.status" x-show="primaryBattery()" x-text="primaryBattery()?.status"></span>
+        <span class="badge" :class="primaryBattery()?.status" x-show="primaryBattery() && !(primaryBattery()?.active_fault && primaryBattery()?.status === 'READY')" x-text="primaryBattery()?.status"></span>
         <span class="badge READY" x-show="airworthinessStatus().level === 'ok'" style="margin-left:.25rem">Airworthy</span>
         <div><small x-text="workbenchSubtitle()"></small></div>
       </div>
@@ -136,10 +136,11 @@
     <select x-model="selectedBat1Id">
       <option value="">-- None / Unlisted --</option>
       <template x-for="b in sortedBatteries('flight')" :key="b.id">
-        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.capacity_mah}mAh · ${b.status})`"></option>
+        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.capacity_mah}mAh · ${b.active_fault ? 'FAULT' : b.status})`"></option>
       </template>
     </select>
   </label>
+  <small style="display:block;margin:-.45rem 0 .65rem;color:var(--pico-muted-color)" x-show="faultedCompatibleBatteryNote()" x-text="faultedCompatibleBatteryNote()"></small>
 
   <label x-show="needsSecondBattery()">Battery 2
     <select x-model="selectedBat2Id">
@@ -281,60 +282,86 @@
 
 <!-- 2. BATTERY STATUS CARD -->
 <article x-show="isBatteryMode()" x-cloak>
-  <div class="flex-between" style="margin-bottom:.6rem" x-show="trayBatteries().length === 1">
+  <div class="flex-between" style="margin-bottom:.6rem">
+    <strong>Charger / Storage Log</strong>
+    <span class="pill" x-show="batteryTargetLabel()" x-text="batteryTargetLabel()"></span>
+  </div>
+
+  <!-- Prompt when no battery is explicitly scanned or selected -->
+  <div x-show="trayBatteries().length === 0">
+    <p style="margin-bottom:.6rem"><small style="color:var(--pico-muted-color)">No battery scanned or selected yet. Scan a battery QR sticker or choose a pack below to log a charge, storage, or discharge.</small></p>
     <div class="flex-row">
-      <img class="thumb" :src="primaryBattery()?.photo_path" x-show="primaryBattery()?.photo_path" />
-      <div>
-        <strong style="font-size:1.2rem" x-text="workbenchTitle()"></strong>
-        <span class="badge" :class="primaryBattery()?.status" x-show="primaryBattery()" x-text="primaryBattery()?.status"></span>
-        <span class="badge READY" x-show="airworthinessStatus().level === 'ok'" style="margin-left:.25rem">Airworthy</span>
-        <div><small x-text="workbenchSubtitle()"></small></div>
-      </div>
+      <select x-model="manualBatchId" style="margin:0">
+        <option value="">-- Select Battery --</option>
+        <template x-for="b in activeBatteries()" :key="'pick_' + b.id">
+          <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.chemistry || 'LiPo'} · ${b.active_fault ? 'FAULT' : b.status})`"></option>
+        </template>
+      </select>
+      <button type="button" class="secondary" style="width:auto;margin:0" @click="if(manualBatchId){ addToTray('battery', manualBatchId); manualBatchId=''; }">Select</button>
     </div>
   </div>
-  <div style="margin-bottom:.6rem" x-show="trayBatteries().length >= 2">
-    <strong style="font-size:1.15rem" x-text="`Parallel / Batch Battery Status (${trayBatteries().length} Packs)`"></strong>
-  </div>
 
-  <!-- STRICT Non-Dismissible Parallel / Batch Mismatch Safety Block -->
-  <div class="alert-danger" style="margin-bottom:.75rem" x-show="batchMismatchError()">
-    <strong>&#x1F6D1; Battery Mismatch Blocked</strong><br>
-    <small x-text="batchMismatchError()"></small>
-  </div>
-
-  <!-- State-Sequence Conflicts (Dismissible via Silent Prior Discharge) -->
-  <template x-for="(w, wIdx) in batteryStateWarnings()" :key="'bs_' + wIdx">
-    <div class="alert-due" style="margin-bottom:.75rem">
-      <div style="margin-bottom:.45rem"><strong x-text="'⚠️ ' + w.title"></strong><br><small x-text="w.detail"></small></div>
-      <div class="flex-row" style="flex-wrap:wrap">
-        <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" @click="silentLogPriorDischarge(w.batId)" x-text="w.dismissLabel"></button>
+  <div x-show="trayBatteries().length > 0">
+    <div class="flex-between" style="margin-bottom:.6rem" x-show="trayBatteries().length === 1">
+      <div class="flex-row">
+        <img class="thumb" :src="trayBatteries()[0]?.photo_path" x-show="trayBatteries()[0]?.photo_path" />
+        <div>
+          <strong style="font-size:1.1rem" x-text="trayBatteries()[0] ? `${trayBatteries()[0].short_code} — ${trayBatteries()[0].label}` : ''"></strong>
+          <span class="badge" :class="trayBatteries()[0]?.status" x-show="trayBatteries()[0] && !(trayBatteries()[0]?.active_fault && trayBatteries()[0]?.status === 'READY')" x-text="trayBatteries()[0]?.status"></span>
+          <span class="badge" style="background:#dc2626;color:#fff" x-show="trayBatteries()[0]?.active_fault">FAULT</span>
+          <span class="badge READY" x-show="trayBatteries()[0] && !trayBatteries()[0].active_fault && assetDueRules('battery', trayBatteries()[0].id).length === 0" style="margin-left:.25rem">Airworthy</span>
+          <div><small x-text="trayBatteries()[0] ? `${trayBatteries()[0].chemistry || 'LiPo'} ${trayBatteries()[0].cell_count}S ${trayBatteries()[0].capacity_mah}mAh · ${trayBatteries()[0].cycle_count} ${trayBatteries()[0].cycle_count === 1 ? 'cycle' : 'cycles'}${trayBatteries()[0].pack_role !== 'flight' ? ' · ' + (trayBatteries()[0].flights_since_charge || 0) + '/' + (trayBatteries()[0].max_flights_per_charge || 4) + ' sorties' : ''}` : ''"></small></div>
+        </div>
       </div>
     </div>
-  </template>
+    <div style="margin-bottom:.6rem" x-show="trayBatteries().length >= 2">
+      <strong style="font-size:1.05rem" x-text="`Parallel / Batch Battery Status (${trayBatteries().length} Packs)`"></strong>
+    </div>
 
-  <small style="color:var(--pico-muted-color)"><strong>Charger / Storage Log</strong></small>
-  <div class="grid" style="margin-top:.4rem">
-    <label>mAh Replaced
-      <input type="number" x-model.number="chargeMahReplaced" placeholder="Optional" />
-      <small x-show="replacedPctText()" x-text="replacedPctText()"></small>
-    </label>
-    <label>Cell IR (mΩ)
-      <input type="text" x-model="cellIrInput" placeholder="e.g. 4.1, 4.3" />
-    </label>
-  </div>
+    <!-- STRICT Non-Dismissible Parallel / Batch Mismatch Safety Block -->
+    <div class="alert-danger" style="margin-bottom:.75rem" x-show="batchMismatchError()">
+      <strong>&#x1F6D1; Battery Mismatch Blocked</strong><br>
+      <small x-text="batchMismatchError()"></small>
+    </div>
 
-  <button type="button" class="hero-btn btn-amber" x-show="!allSelectedStatus('READY')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('CHARGE')" x-text="batteryChargeLabel()"></button>
-  <button type="button" class="hero-btn" style="margin-top:.35rem" x-show="!anySelectedNoStorage() && !allSelectedStatus('STORAGE')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('STORAGE')" x-text="batteryStorageLabel()"></button>
-  <button type="button" class="secondary" style="width:100%;margin-top:.35rem" x-show="!allSelectedStatus('DISCHARGED')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('DISCHARGE')" x-text="trayBatteries().length > 1 ? `LOG DISCHARGE (${trayBatteries().length})` : 'LOG DISCHARGE'"></button>
+    <!-- State-Sequence Conflicts (Dismissible via Silent Prior Discharge) -->
+    <template x-for="(w, wIdx) in batteryStateWarnings()" :key="'bs_' + wIdx">
+      <div class="alert-due" style="margin-bottom:.75rem">
+        <div style="margin-bottom:.45rem"><strong x-text="'⚠️ ' + w.title"></strong><br><small x-text="w.detail"></small></div>
+        <div class="flex-row" style="flex-wrap:wrap">
+          <button type="button" class="btn-amber" style="width:auto;margin:0;padding:.35rem .7rem;font-size:.85rem" @click="silentLogPriorDischarge(w.batId)" x-text="w.dismissLabel"></button>
+        </div>
+      </div>
+    </template>
 
-  <div class="flex-row" style="margin-top:.75rem">
-    <select x-model="manualBatchId" style="margin:0">
-      <option value="">+ Add another pack for parallel charge...</option>
-      <template x-for="b in activeBatteries()" :key="b.id">
-        <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.chemistry || 'LiPo'} · ${b.status})`"></option>
-      </template>
-    </select>
-    <button type="button" class="secondary" style="width:auto;margin:0" @click="if(manualBatchId){ addToTray('battery', manualBatchId); manualBatchId=''; }">Add</button>
+    <div class="grid" style="margin-top:.4rem">
+      <label>mAh Replaced
+        <input type="number" x-model.number="chargeMahReplaced" placeholder="Optional" />
+        <small x-show="replacedPctText()" x-text="replacedPctText()"></small>
+      </label>
+      <label>Cell IR (mΩ)
+        <input type="text" x-model="cellIrInput" placeholder="e.g. 4.1, 4.3" />
+      </label>
+    </div>
+
+    <div class="alert-danger" style="margin-bottom:.5rem" x-show="batteryChargeBlockedByFault()">
+      <strong>&#x1F6D1; Charging Blocked — Active Fault</strong><br>
+      <small x-text="batteryChargeBlockedByFault()"></small>
+    </div>
+
+    <button type="button" class="hero-btn btn-amber" x-show="!allSelectedStatus('READY') && !batteryChargeBlockedByFault()" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('CHARGE')" x-text="batteryChargeLabel()"></button>
+    <button type="button" class="hero-btn" style="margin-top:.35rem" x-show="!anySelectedNoStorage() && !allSelectedStatus('STORAGE')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('STORAGE')" x-text="batteryStorageLabel()"></button>
+    <button type="button" class="secondary" style="width:100%;margin-top:.35rem" x-show="!allSelectedStatus('DISCHARGED')" :disabled="Boolean(batchMismatchError())" @click="executeBatteryAction('DISCHARGE')" x-text="trayBatteries().length > 1 ? `LOG DISCHARGE (${trayBatteries().length})` : 'LOG DISCHARGE'"></button>
+
+    <div class="flex-row" style="margin-top:.75rem">
+      <select x-model="manualBatchId" style="margin:0">
+        <option value="">+ Add another pack for parallel charge...</option>
+        <template x-for="b in activeBatteries()" :key="b.id">
+          <option :value="b.id" x-text="`${b.short_code} — ${b.label} (${b.cell_count}S ${b.chemistry || 'LiPo'} · ${b.active_fault ? 'FAULT' : b.status})`"></option>
+        </template>
+      </select>
+      <button type="button" class="secondary" style="width:auto;margin:0" @click="if(manualBatchId){ addToTray('battery', manualBatchId); manualBatchId=''; }">Add</button>
+    </div>
   </div>
 </article>
 

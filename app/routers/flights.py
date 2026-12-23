@@ -389,8 +389,9 @@ def get_analytics(user=Depends(get_current_user)):
                 "max_gust_mph": max(gusts) if gusts else None,
             })
 
-        # 4. Club & Safety Officer Insights (Admin Only, Anonymised)
+        # 4. Club & Safety Officer Insights + Club Assets Overview (Admin Only)
         club_insights = None
+        club_assets = None
         if user["role"] == "admin":
             fault_rows = db.execute(
                 """
@@ -449,6 +450,142 @@ def get_analytics(user=Depends(get_current_user)):
                 },
             }
 
+            # Strictly club-owned, non-archived assets with maintenance/service counters
+            staff_rules = compute_due_rules(db, user["id"], is_staff=True)
+            top_rule_by_asset: dict[tuple[str, str], dict] = {}
+            for rule in staff_rules:
+                key = (rule["asset_type"], rule["asset_id"])
+                prev = top_rule_by_asset.get(key)
+                rank = (1 if rule.get("is_due") else 0, float(rule.get("progress_ratio") or 0.0))
+                prev_rank = (1 if prev.get("is_due") else 0, float(prev.get("progress_ratio") or 0.0)) if prev else (-1, -1.0)
+                if rank > prev_rank:
+                    top_rule_by_asset[key] = rule
+
+            def _svc_meta(a_type: str, a_id: str) -> dict:
+                r = top_rule_by_asset.get((a_type, a_id))
+                if not r:
+                    return {
+                        "service_label": "",
+                        "service_title": "",
+                        "service_due": False,
+                        "service_near_due": False,
+                    }
+                return {
+                    "service_label": r.get("progress_label") or "",
+                    "service_title": r.get("title") or "",
+                    "service_due": bool(r.get("is_due")),
+                    "service_near_due": bool(r.get("is_near_due")),
+                }
+
+            club_model_rows = db.execute(
+                """
+                SELECT id, short_code, name, model_type, power_source, min_cells, max_cells,
+                       total_flights, total_air_mins, active_fault
+                FROM models
+                WHERE is_club_asset = 1 AND archived = 0
+                ORDER BY CASE WHEN COALESCE(active_fault, '') != '' THEN 0 ELSE 1 END, short_code ASC
+                """
+            ).fetchall()
+            club_models = [
+                {
+                    "id": r["id"],
+                    "short_code": r["short_code"],
+                    "name": r["name"],
+                    "model_type": r["model_type"] or "Fixed-Wing",
+                    "power_source": r["power_source"] or "Electric",
+                    "min_cells": r["min_cells"],
+                    "max_cells": r["max_cells"],
+                    "total_flights": int(r["total_flights"] or 0),
+                    "total_hours": round(int(r["total_air_mins"] or 0) / 60.0, 1),
+                    "active_fault": (r["active_fault"] or "").strip(),
+                    **_svc_meta("model", r["id"]),
+                }
+                for r in club_model_rows
+            ]
+
+            club_bat_rows = db.execute(
+                """
+                SELECT id, short_code, label, chemistry, cell_count, parallel_count, capacity_mah,
+                       pack_role, status, cycle_count, flights_since_charge, max_flights_per_charge,
+                       status_updated_at, active_fault
+                FROM batteries
+                WHERE is_club_asset = 1 AND archived = 0
+                ORDER BY CASE WHEN COALESCE(active_fault, '') != '' THEN 0 ELSE 1 END, short_code ASC
+                """
+            ).fetchall()
+            club_batteries = []
+            for r in club_bat_rows:
+                chem_u = (r["chemistry"] or "LiPo").strip().upper()
+                over_48h = False
+                if r["status"] == "READY" and chem_u != "NIMH" and r["status_updated_at"]:
+                    try:
+                        st_dt = datetime.fromisoformat(r["status_updated_at"])
+                        if st_dt.tzinfo is None:
+                            st_dt = st_dt.replace(tzinfo=timezone.utc)
+                        over_48h = (now - st_dt).total_seconds() >= 48 * 3600
+                    except ValueError:
+                        over_48h = False
+                p_role = r["pack_role"] or "flight"
+                sorties = int(r["flights_since_charge"] or 0)
+                max_f = int(r["max_flights_per_charge"] or (4 if p_role in ("rx", "tx") else 1))
+                club_batteries.append({
+                    "id": r["id"],
+                    "short_code": r["short_code"],
+                    "label": r["label"],
+                    "chemistry": r["chemistry"] or "LiPo",
+                    "cell_count": int(r["cell_count"] or 0),
+                    "parallel_count": int(r["parallel_count"] or 1),
+                    "capacity_mah": int(r["capacity_mah"] or 0),
+                    "pack_role": p_role,
+                    "status": r["status"] or "READY",
+                    "cycle_count": int(r["cycle_count"] or 0),
+                    "flights_since_charge": sorties,
+                    "max_flights_per_charge": max_f,
+                    "over_48h_full": over_48h,
+                    "rx_due": p_role in ("rx", "tx") and sorties >= max_f,
+                    "active_fault": (r["active_fault"] or "").strip(),
+                    **_svc_meta("battery", r["id"]),
+                })
+
+            club_tx_rows = db.execute(
+                """
+                SELECT id, short_code, name, protocol, total_hours, active_fault
+                FROM transmitters
+                WHERE is_club_asset = 1 AND archived = 0
+                ORDER BY CASE WHEN COALESCE(active_fault, '') != '' THEN 0 ELSE 1 END, short_code ASC
+                """
+            ).fetchall()
+            club_transmitters = [
+                {
+                    "id": r["id"],
+                    "short_code": r["short_code"],
+                    "name": r["name"],
+                    "protocol": r["protocol"] or "",
+                    "total_hours": round(float(r["total_hours"] or 0.0), 1),
+                    "active_fault": (r["active_fault"] or "").strip(),
+                    **_svc_meta("transmitter", r["id"]),
+                }
+                for r in club_tx_rows
+            ]
+
+            club_fault_total = (
+                sum(1 for x in club_models if x["active_fault"])
+                + sum(1 for x in club_batteries if x["active_fault"])
+                + sum(1 for x in club_transmitters if x["active_fault"])
+            )
+            club_assets = {
+                "summary": {
+                    "models": len(club_models),
+                    "batteries": len(club_batteries),
+                    "transmitters": len(club_transmitters),
+                    "total": len(club_models) + len(club_batteries) + len(club_transmitters),
+                    "active_fault_count": club_fault_total,
+                },
+                "models": club_models,
+                "batteries": club_batteries,
+                "transmitters": club_transmitters,
+            }
+
     return {
         "logbook": {
             "total_flights": total_flights,
@@ -463,6 +600,7 @@ def get_analytics(user=Depends(get_current_user)):
         "batteries": battery_analytics,
         "models": model_analytics,
         "club_insights": club_insights,
+        "club_assets": club_assets,
     }
 
 

@@ -169,13 +169,13 @@
           <span class="badge" :class="assetPrimaryRuleBadge('battery', b.id)?.cls" x-show="!b.archived && assetPrimaryRuleBadge('battery', b.id)" x-text="assetPrimaryRuleBadge('battery', b.id)?.text"></span>
           <span class="pill" style="font-size:.7rem" x-show="(b.pack_role || 'flight') !== 'flight'" x-text="(b.pack_role || 'flight').toUpperCase()"></span>
         </div>
-        <small x-text="`${b.chemistry || 'LiPo'} ${b.cell_count}S${b.parallel_count > 1 ? b.parallel_count + 'P' : ''} ${b.capacity_mah}mAh · ${b.cycle_count} cycles ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''} ${b.last_ir_mohms ? '· IR: ' + b.last_ir_mohms + ' mΩ' : ''}`"></small>
+        <small x-text="`${b.chemistry || 'LiPo'} ${b.cell_count}S${b.parallel_count > 1 ? b.parallel_count + 'P' : ''} ${b.capacity_mah}mAh · ${b.cycle_count} ${b.cycle_count === 1 ? 'cycle' : 'cycles'} ${b.pack_role !== 'flight' ? '· ' + (b.flights_since_charge || 0) + '/' + (b.max_flights_per_charge || 4) + ' sorties' : ''} ${b.last_ir_mohms ? '· IR: ' + b.last_ir_mohms + ' mΩ' : ''}`"></small>
         <div x-show="b.active_fault && !b.archived"><small style="color:#fca5a5" x-text="'Fault: ' + b.active_fault"></small></div>
         <div x-show="b.archived && b.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + b.retire_reason"></small></div>
       </div>
     </div>
     <div class="fleet-card-actions">
-      <span class="badge" :class="b.status" x-show="!b.archived" x-text="b.status"></span>
+      <span class="badge" :class="b.status" x-show="!b.archived && !(b.active_fault && b.status === 'READY')" x-text="b.status"></span>
       <button type="button" class="outline fleet-action-btn" style="border-color:#dc2626;color:#dc2626" x-show="!b.archived && b.active_fault && (!b.is_club_asset || isStaffRole())" @click.stop="clearAssetFault('battery', b.id)">Mark Repaired</button>
       <button type="button" class="outline fleet-action-btn" x-show="!b.archived" @click.stop="editBattery(b)">Edit</button>
       <button type="button" class="outline fleet-action-btn" style="border-color:#64748b;color:#cbd5e1" x-show="!b.archived && (!b.is_club_asset || isStaffRole())" @click.stop="retireFleetAsset('battery', b)">Retire</button>
@@ -385,7 +385,7 @@
           <span class="badge" :class="assetPrimaryRuleBadge('model', m.id)?.cls" x-show="!m.archived && assetPrimaryRuleBadge('model', m.id)" x-text="assetPrimaryRuleBadge('model', m.id)?.text"></span>
           <span class="pill" style="font-size:.7rem" x-text="m.power_source"></span>
         </div>
-        <small x-text="`${m.total_flights} flights · ${(m.total_air_mins / 60).toFixed(1)} hrs ${m.min_cells ? '· ' + m.min_cells + (m.max_cells && m.max_cells !== m.min_cells ? '-' + m.max_cells : '') + 'S' : ''}`"></small>
+        <small x-text="`${m.total_flights} ${m.total_flights === 1 ? 'flight' : 'flights'} · ${(m.total_air_mins / 60).toFixed(1)} hrs ${m.min_cells ? '· ' + m.min_cells + (m.max_cells && m.max_cells !== m.min_cells ? '-' + m.max_cells : '') + 'S' : ''}`"></small>
         <div x-show="m.active_fault && !m.archived"><small style="color:#fca5a5" x-text="'Fault: ' + m.active_fault"></small></div>
         <div x-show="m.archived && m.retire_reason"><small style="color:var(--pico-muted-color)" x-text="'Reason: ' + m.retire_reason"></small></div>
       </div>

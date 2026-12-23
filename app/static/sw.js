@@ -1,14 +1,14 @@
-const CACHE_NAME = 'rc-logger-v47';
+const CACHE_NAME = 'rc-logger-v51';
 const ASSETS = [
   '/',
   '/bmfa_a_guide.html',
   '/manifest.json',
   '/static/pico.min.css?v=43',
-  '/static/theme.css?v=47',
+  '/static/theme.css?v=51',
   '/static/alpine.min.js?v=43',
   '/static/jsQR.js',
   '/static/training.js?v=45',
-  '/static/app.js?v=46',
+  '/static/app.js?v=50',
 ];
 
 self.addEventListener('install', (e) => {

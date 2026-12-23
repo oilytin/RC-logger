@@ -1,13 +1,96 @@
-<article x-show="analytics && analytics.club_insights" x-cloak>
-  <div class="flex-between" style="margin-bottom:.5rem">
-    <strong>Anonymised Club &amp; Safety Officer Insights</strong>
-    <button class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="loadAnalytics()">Refresh</button>
+<article x-show="analytics && analytics.club_assets" x-cloak>
+  <div class="flex-between" style="margin-bottom:.45rem">
+    <strong>Club Assets &amp; Fleet</strong>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.25rem .6rem;font-size:.8rem" @click="loadAnalytics()">Refresh</button>
   </div>
 
-  <div style="padding:.5rem .65rem;border:1px solid var(--pico-muted-border-color);border-radius:8px;margin-bottom:.65rem">
-    <small style="color:var(--pico-muted-color)"><strong>Club Trainer Fleet</strong></small><br>
-    <small x-text="`${analytics?.club_insights?.trainer_summary?.model_count || 0} ${(analytics?.club_insights?.trainer_summary?.model_count || 0) === 1 ? 'trainer' : 'trainers'} · ${analytics?.club_insights?.trainer_summary?.total_flights || 0} ${(analytics?.club_insights?.trainer_summary?.total_flights || 0) === 1 ? 'flight' : 'flights'} · ${analytics?.club_insights?.trainer_summary?.total_hours || 0} hrs · ${analytics?.club_insights?.trainer_summary?.active_fault_count || 0} active ${(analytics?.club_insights?.trainer_summary?.active_fault_count || 0) === 1 ? 'fault' : 'faults'}`"></small>
+  <!-- Calm 2-line summary block -->
+  <div class="club-summary-block">
+    <div class="flex-between" style="flex-wrap:wrap;gap:.35rem">
+      <small style="color:var(--pico-color)" x-text="`${analytics?.club_assets?.summary?.models || 0} ${(analytics?.club_assets?.summary?.models || 0) === 1 ? 'model' : 'models'} · ${analytics?.club_assets?.summary?.batteries || 0} ${(analytics?.club_assets?.summary?.batteries || 0) === 1 ? 'battery' : 'batteries'} · ${analytics?.club_assets?.summary?.transmitters || 0} ${(analytics?.club_assets?.summary?.transmitters || 0) === 1 ? 'transmitter' : 'transmitters'}`"></small>
+      <span
+        class="status-fault-subtle"
+        x-show="(analytics?.club_assets?.summary?.active_fault_count || 0) > 0"
+      ><span class="fault-dot" aria-hidden="true"></span><span x-text="`${analytics?.club_assets?.summary?.active_fault_count || 0} ${(analytics?.club_assets?.summary?.active_fault_count || 0) === 1 ? 'fault' : 'faults'}`"></span></span>
+      <small
+        style="color:var(--pico-muted-color)"
+        x-show="(analytics?.club_assets?.summary?.active_fault_count || 0) === 0"
+      >All clear</small>
+    </div>
+    <small
+      style="display:block;margin-top:.2rem;color:var(--pico-muted-color)"
+      x-show="analytics?.club_insights?.trainer_summary"
+      x-text="`Trainer fleet: ${analytics?.club_insights?.trainer_summary?.model_count || 0} ${(analytics?.club_insights?.trainer_summary?.model_count || 0) === 1 ? 'trainer' : 'trainers'} · ${analytics?.club_insights?.trainer_summary?.total_flights || 0} ${(analytics?.club_insights?.trainer_summary?.total_flights || 0) === 1 ? 'flight' : 'flights'} · ${analytics?.club_insights?.trainer_summary?.total_hours || 0} hrs`"
+    ></small>
   </div>
+
+  <!-- Unified Deduplicated Asset List: Faulted rows always visible -->
+  <div x-show="clubFaultyAssets().length > 0" style="margin-bottom:.5rem">
+    <template x-for="item in clubFaultyAssets()" :key="'cf_' + item.type + '_' + item.id">
+      <div class="club-row club-row-fault" @click="jumpToFleetAsset(item.type, item.short_code)">
+        <div style="flex:1;min-width:0">
+          <span class="club-type-micro" x-text="item.type_label"></span>
+          <div class="club-row-title">
+            <strong style="font-size:.88rem" x-text="`${item.short_code} · ${item.name}`"></strong>
+          </div>
+          <small class="club-fault-desc" x-text="item.fault"></small>
+          <small class="admin-member-meta" x-text="item.meta"></small>
+        </div>
+        <button
+          type="button"
+          class="outline fleet-action-btn btn-fault-repair"
+          @click.stop="clearAssetFault(item.type, item.id)"
+        >Mark Repaired</button>
+      </div>
+    </template>
+  </div>
+
+  <!-- Slim toggle for healthy / unfaulted club assets -->
+  <template x-if="clubHealthyAssets().length > 0">
+    <div>
+      <div
+        class="admin-member-head"
+        role="button"
+        tabindex="0"
+        :aria-expanded="showHealthyClubAssets"
+        @click="showHealthyClubAssets = !showHealthyClubAssets"
+        @keydown.enter.prevent="showHealthyClubAssets = !showHealthyClubAssets"
+        @keydown.space.prevent="showHealthyClubAssets = !showHealthyClubAssets"
+      >
+        <small
+          style="font-weight:600;color:var(--pico-muted-color)"
+          x-text="clubFaultyAssets().length > 0
+            ? (showHealthyClubAssets ? 'Hide healthy assets' : `Show healthy assets (${clubHealthyAssets().length})`)
+            : (showHealthyClubAssets ? 'Hide club assets' : `All club assets (${clubHealthyAssets().length})`)"
+        ></small>
+        <span class="admin-member-chevron" aria-hidden="true" x-text="showHealthyClubAssets ? '▾' : '▸'"></span>
+      </div>
+
+      <div x-show="showHealthyClubAssets" x-cloak style="margin-top:.45rem">
+        <template x-for="item in clubHealthyAssets()" :key="'ch_' + item.type + '_' + item.id">
+          <div class="club-row" @click="jumpToFleetAsset(item.type, item.short_code)">
+            <div style="flex:1;min-width:0">
+              <span class="club-type-micro" x-text="item.type_label"></span>
+              <div class="club-row-title">
+                <strong style="font-size:.88rem" x-text="`${item.short_code} · ${item.name}`"></strong>
+                <span class="badge" :class="item.status_cls" x-show="item.status_text" x-text="item.status_text"></span>
+                <span class="badge" :class="item.service_badge?.cls" x-show="item.service_badge" x-text="item.service_badge?.text"></span>
+              </div>
+              <small class="admin-member-meta" x-text="item.meta"></small>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+
+  <p x-show="(analytics?.club_assets?.summary?.total || 0) === 0" style="margin:.25rem 0 0">
+    <small style="color:var(--pico-muted-color)">No active club assets configured yet.</small>
+  </p>
+</article>
+
+<article x-show="analytics && analytics.club_insights" x-cloak>
+  <strong style="display:block;margin-bottom:.5rem">Anonymised Club &amp; Safety Officer Insights</strong>
 
   <div style="margin-bottom:.65rem">
     <small style="color:var(--pico-muted-color)"><strong>Flying Site Utilisation</strong></small>
@@ -22,7 +105,14 @@
 
   <div>
     <small style="color:var(--pico-muted-color)"><strong>Fault Trends</strong></small>
-    <small style="display:block;margin-bottom:.25rem" x-text="`Active faults: ${analytics?.club_insights?.active_fault_counts?.models || 0} models · ${analytics?.club_insights?.active_fault_counts?.batteries || 0} packs · ${analytics?.club_insights?.active_fault_counts?.transmitters || 0} transmitters`"></small>
+    <div class="club-quiet-fault-line" x-show="clubInsightsTotalActiveFaults() > 0">
+      <span class="fault-dot" aria-hidden="true"></span>
+      <small x-text="clubInsightsActiveFaultLine()"></small>
+    </div>
+    <small
+      style="display:block;margin:.2rem 0 .35rem;color:var(--pico-muted-color)"
+      x-show="clubInsightsTotalActiveFaults() === 0"
+    >No active club-wide faults</small>
     <p x-show="!(analytics?.club_insights?.fault_trends?.length)" style="margin:.25rem 0"><small>No logged fault history yet.</small></p>
     <template x-for="(ft, fIdx) in (analytics?.club_insights?.fault_trends || [])" :key="'ft_' + fIdx">
       <div class="flex-between" style="padding:.3rem 0;border-top:1px solid var(--pico-muted-border-color)">
