@@ -1,6 +1,9 @@
 <!-- Personal Progress (Visible when member opts in) -->
 <template x-if="trainingOverview.in_training && trainingOverview.my_progress">
   <div>
+    <p x-show="trainingOffline || !online" style="margin:0 0 .55rem">
+      <small style="color:var(--pico-muted-color)" x-text="'Offline — showing last synced training data' + (trainingSyncedAt ? ' (' + formatLogDateTime(trainingSyncedAt) + ')' : '')"></small>
+    </p>
     <article>
       <div class="flex-between" style="margin-bottom:.45rem">
         <strong>My 'A' Certificate Progress</strong>
@@ -82,9 +85,23 @@
   </div>
 </template>
 
+<!-- Offline / Uncached Fallback (Prevents blank Training tab) -->
+<template x-if="!isStaffRole() && !(trainingOverview.in_training && trainingOverview.my_progress)">
+  <article>
+    <strong style="display:block;margin-bottom:.35rem">BMFA 'A' Certificate Training</strong>
+    <p style="margin-bottom:.65rem">
+      <small style="color:var(--pico-muted-color)" x-text="trainingLoading ? 'Loading your training progress…' : 'Training data will load once you are back online (or refresh when you have a signal).'"></small>
+    </p>
+    <button type="button" class="outline" style="width:auto;margin:0;padding:.35rem .85rem;font-size:.85rem" :disabled="trainingLoading" @click="loadTrainingOverview()" x-text="trainingLoading ? 'Checking…' : 'Retry'"></button>
+  </article>
+</template>
+
 <!-- ── Instructor & Admin Workbench ─────────────────────── -->
 <template x-if="isStaffRole()">
   <div>
+    <p x-show="trainingOffline || !online" style="margin:0 0 .55rem">
+      <small style="color:var(--pico-muted-color)" x-text="'Offline — showing last synced training data' + (trainingSyncedAt ? ' (' + formatLogDateTime(trainingSyncedAt) + ')' : '')"></small>
+    </p>
     <article>
       <div class="training-wb-header">
         <strong class="training-wb-title">Instructor Training Workbench</strong>

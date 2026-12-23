@@ -1,5 +1,15 @@
-const CACHE_NAME = 'rc-logger-v42';
-const ASSETS = ['/', '/bmfa_a_guide.html', '/manifest.json', '/static/theme.css?v=42', '/static/jsQR.js', '/static/training.js', '/static/app.js?v=42'];
+const CACHE_NAME = 'rc-logger-v47';
+const ASSETS = [
+  '/',
+  '/bmfa_a_guide.html',
+  '/manifest.json',
+  '/static/pico.min.css?v=43',
+  '/static/theme.css?v=47',
+  '/static/alpine.min.js?v=43',
+  '/static/jsQR.js',
+  '/static/training.js?v=45',
+  '/static/app.js?v=46',
+];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -31,7 +41,17 @@ self.addEventListener('fetch', (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => {
+        const exact = await caches.match(e.request);
+        if (exact) return exact;
+        if (e.request.mode === 'navigate') {
+          return (
+            (await caches.match(e.request, { ignoreSearch: true })) ||
+            (await caches.match('/'))
+          );
+        }
+        return caches.match(e.request, { ignoreSearch: true });
+      })
   );
 });
 

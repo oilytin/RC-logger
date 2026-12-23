@@ -426,7 +426,7 @@ def get_analytics(user=Depends(get_current_user)):
                        COALESCE(SUM(total_air_mins), 0) AS total_mins,
                        COALESCE(SUM(CASE WHEN COALESCE(active_fault, '') != '' THEN 1 ELSE 0 END), 0) AS active_fault_count
                 FROM models
-                WHERE archived = 0 AND model_type = 'Trainer'
+                WHERE archived = 0 AND model_type = 'Trainer' AND is_club_asset = 1
                 """
             ).fetchone()
 

@@ -12,6 +12,9 @@
   --alert-due-code-bg: rgba(180, 83, 9, 0.12);
   --alert-due-input-bg: #ffffff;
   --alert-due-input-text: #0f172a;
+  --member-row-bg: rgba(15, 23, 42, 0.03);
+  --member-row-bg-hover: rgba(15, 23, 42, 0.06);
+  --member-row-border: var(--pico-muted-border-color);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -24,6 +27,9 @@
     --alert-due-code-bg: rgba(254, 243, 199, 0.14);
     --alert-due-input-bg: #1e293b;
     --alert-due-input-text: #f8fafc;
+    --member-row-bg: rgba(255, 255, 255, 0.03);
+    --member-row-bg-hover: rgba(255, 255, 255, 0.07);
+    --member-row-border: rgba(255, 255, 255, 0.12);
   }
 }
 [data-theme="dark"] {
@@ -36,6 +42,9 @@
   --alert-due-code-bg: rgba(254, 243, 199, 0.14);
   --alert-due-input-bg: #1e293b;
   --alert-due-input-text: #f8fafc;
+  --member-row-bg: rgba(255, 255, 255, 0.03);
+  --member-row-bg-hover: rgba(255, 255, 255, 0.07);
+  --member-row-border: rgba(255, 255, 255, 0.12);
 }
 
 body { padding-bottom: 0; }
@@ -283,6 +292,61 @@ label .qr-code-hint {
   color: var(--pico-muted-color);
   font-size: 0.74rem;
   line-height: 1.35;
+}
+
+/* ── Admin collapsible member accordion ────────────────── */
+.admin-member-row {
+  margin-bottom: 0.5rem;
+}
+.admin-member-row:last-child {
+  margin-bottom: 0;
+}
+.admin-member-head,
+.admin-member-head[role="button"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  background: var(--member-row-bg);
+  border: 1px solid var(--member-row-border);
+  border-radius: 8px;
+  color: inherit;
+  text-align: left;
+  font-weight: normal;
+  box-shadow: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.admin-member-head[role="button"]:hover,
+.admin-member-head[role="button"]:active,
+.admin-member-head[role="button"]:focus {
+  background: var(--member-row-bg-hover);
+  border-color: var(--member-row-border);
+  color: inherit;
+  box-shadow: none;
+}
+.admin-member-head[role="button"]:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.admin-member-meta {
+  display: block;
+  margin-top: 0.2rem;
+  text-align: left;
+  color: var(--pico-muted-color);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.admin-member-chevron {
+  color: var(--pico-muted-color);
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  padding-left: 0.25rem;
 }
 
 /* ── Fleet filter pill bar ──────────────────────────────── */

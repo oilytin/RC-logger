@@ -8,6 +8,8 @@ window.trainingMixin = function () {
       trainees: []
     },
     trainingLoading: false,
+    trainingOffline: false,
+    trainingSyncedAt: '',
     selectedTraineeId: '',
     selectedTraineeDetail: null,
     traineeDetailLoading: false,
@@ -32,14 +34,56 @@ window.trainingMixin = function () {
       return r === 'instructor' || r === 'admin';
     },
 
+    trainingCacheKey() {
+      const uid = this.state?.user?.id;
+      return uid ? `rc_logger_training_overview_${uid}` : null;
+    },
+
+    saveCachedTrainingOverview(data) {
+      const key = this.trainingCacheKey();
+      if (!key || !data || typeof data !== 'object') return;
+      const syncedAt = new Date().toISOString();
+      this.trainingSyncedAt = syncedAt;
+      try {
+        localStorage.setItem(key, JSON.stringify({ data, syncedAt }));
+      } catch (e) { /* Ignore storage quota errors */ }
+    },
+
+    restoreCachedTrainingOverview() {
+      const key = this.trainingCacheKey();
+      if (!key) return false;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        const data = parsed?.data || (parsed?.milestones ? parsed : null);
+        if (data && typeof data === 'object') {
+          this.trainingOverview = data;
+          this.trainingSyncedAt = parsed?.syncedAt || '';
+          return true;
+        }
+      } catch (e) { /* Ignore storage read/parse errors */ }
+      return false;
+    },
+
     async loadTrainingOverview() {
-      if (!this.online) return;
+      if (!this.online || navigator.onLine === false) {
+        this.restoreCachedTrainingOverview();
+        this.trainingOffline = true;
+        return;
+      }
       this.trainingLoading = true;
       try {
         const res = await fetch('/api/training/overview');
-        if (!res.ok) return;
+        if (!res.ok) {
+          this.restoreCachedTrainingOverview();
+          this.trainingOffline = true;
+          return;
+        }
         const data = await res.json();
         this.trainingOverview = data;
+        this.trainingOffline = false;
+        this.saveCachedTrainingOverview(data);
         if (this.selectedTraineeId) {
           const stillListed = (data.trainees || []).some(t => t.id === this.selectedTraineeId);
           if (stillListed) {
@@ -50,7 +94,8 @@ window.trainingMixin = function () {
           }
         }
       } catch (e) {
-        /* Offline fallback */
+        this.restoreCachedTrainingOverview();
+        this.trainingOffline = true;
       } finally {
         this.trainingLoading = false;
       }

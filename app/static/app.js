@@ -147,6 +147,9 @@ function rcApp() {
     generatedInvite: '',
     pendingInvites: [],
     adminUsers: [],
+    membersExpanded: true,
+    expandedMemberId: null,
+    memberSearch: '',
     reissuedUserLink: '',
     reissuedUserName: '',
     supportRequests: [],
@@ -184,10 +187,13 @@ function rcApp() {
           this.tab = 'scan';
           return;
         }
+        if (val !== 'scan' && (this.scannerOpen || this.videoStream)) {
+          this.stopScanner();
+        }
         if ((val === 'account' || val === 'admin') && this.online) {
           this.loadAnalytics();
         }
-        if (val === 'training' && this.online) {
+        if (val === 'training') {
           this.loadTrainingOverview();
         }
       });
@@ -196,7 +202,13 @@ function rcApp() {
       });
       this.resetBatForm();
       this.resetModForm();
-      window.addEventListener('online', () => { this.online = true; this.flushQueue(); });
+      window.addEventListener('online', () => {
+        this.online = true;
+        this.flushQueue();
+        if (this.isStaffRole() || this.state.user?.in_training) {
+          this.loadTrainingOverview();
+        }
+      });
       window.addEventListener('offline', () => { this.online = false; });
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
@@ -205,6 +217,17 @@ function rcApp() {
       window.addEventListener('appinstalled', () => {
         this.isStandalone = true;
         this.deferredInstallPrompt = null;
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && (this.scannerOpen || this.videoStream)) {
+          this.stopScanner();
+        }
+      });
+      window.addEventListener('pagehide', () => {
+        if (this.scannerOpen || this.videoStream) this.stopScanner();
+      });
+      window.addEventListener('beforeunload', () => {
+        if (this.scannerOpen || this.videoStream) this.stopScanner();
       });
 
       const path = window.location.pathname;
@@ -230,6 +253,9 @@ function rcApp() {
       const cached = readStorageJson('rc_cached_state', null);
       if (cached && typeof cached === 'object') {
         this.state = { ...defaultState(), ...cached };
+        if (this.restoreCachedTrainingOverview && this.restoreCachedTrainingOverview()) {
+          this.trainingOffline = !this.online;
+        }
       }
 
       await this.refreshState();
@@ -495,7 +521,15 @@ function rcApp() {
     async refreshState() {
       try {
         const res = await fetch('/api/state');
-        if (res.status === 401) { this.needsAuth = true; return; }
+        if (res.status === 401) {
+          try {
+            Object.keys(localStorage).forEach((k) => {
+              if (k.startsWith('rc_logger_training_overview_')) localStorage.removeItem(k);
+            });
+          } catch (e) {}
+          this.needsAuth = true;
+          return;
+        }
         if (res.ok) {
           this.needsAuth = false;
           this.state = { ...defaultState(), ...(await res.json()) };
@@ -1664,11 +1698,23 @@ function rcApp() {
       if (choice?.outcome === 'accepted') this.isStandalone = true;
     },
 
+    stopScanner() {
+      this.scannerOpen = false;
+      if (this.scanTimer) {
+        clearInterval(this.scanTimer);
+        this.scanTimer = null;
+      }
+      if (this.videoStream) {
+        this.videoStream.getTracks().forEach(t => t.stop());
+        this.videoStream = null;
+      }
+      const video = document.getElementById('qrVideo');
+      if (video && video.srcObject) video.srcObject = null;
+    },
+
     async toggleScanner() {
       if (this.scannerOpen) {
-        this.scannerOpen = false;
-        clearInterval(this.scanTimer);
-        if (this.videoStream) this.videoStream.getTracks().forEach(t => t.stop());
+        this.stopScanner();
         return;
       }
       this.scannerOpen = true;
@@ -1679,7 +1725,12 @@ function rcApp() {
         return;
       }
       try {
-        this.videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!this.scannerOpen || this.tab !== 'scan' || document.hidden) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        this.videoStream = stream;
         const video = document.getElementById('qrVideo');
         video.srcObject = this.videoStream;
         this.scannerStatus = 'Point camera at any B01, M01, or T01 sticker...';
@@ -2304,6 +2355,27 @@ function rcApp() {
       });
       const lastPt = pts[pts.length - 1].split(',');
       return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;overflow:visible" aria-hidden="true"><polyline fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" /><circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.4" fill="${strokeColor}" /></svg>`;
+    },
+
+    toggleMemberRow(uid) {
+      this.expandedMemberId = this.expandedMemberId === uid ? null : uid;
+    },
+
+    filteredAdminUsers() {
+      const q = (this.memberSearch || '').trim().toLowerCase();
+      const list = this.adminUsers || [];
+      if (!q) return list;
+      return list.filter((u) => {
+        const hay = `${u.display_name || ''} ${u.role || 'member'}`.toLowerCase();
+        return hay.includes(q);
+      });
+    },
+
+    formatMemberMeta(u) {
+      if (!u) return '';
+      const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+      const active = u.inactive_days === 0 ? 'Active today' : `Active ${u.inactive_days}d ago`;
+      return `${plural(u.model_count || 0, 'model')} · ${plural(u.battery_count || 0, 'pack')} · ${plural(u.log_count || 0, 'log')} · ${plural(u.session_count || 0, 'device')} · ${active}`;
     },
 
     async loadAdminUsers() {
